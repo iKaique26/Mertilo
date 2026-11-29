@@ -27,14 +27,28 @@ interface LegalDocumentsContainer {
 
 let cachedDocuments: LegalDocumentsContainer | null = null;
 
+function getFilePath(): string {
+  // Priority 1: runtime location (when running from dist/index.js)
+  const runtimeDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shared');
+  const runtimePath = path.join(runtimeDir, 'legal-documents.json');
+  if (fs.existsSync(runtimePath)) return runtimePath;
+
+  // Priority 2: build location (when running from src or after build copy)
+  const buildDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'shared');
+  const buildPath = path.join(buildDir, 'legal-documents.json');
+  if (fs.existsSync(buildPath)) return buildPath;
+
+  // Priority 3: project root shared (development)
+  const projectRoot = path.resolve(process.cwd(), '..', '..', 'shared');
+  const projectPath = path.join(projectRoot, 'legal-documents.json');
+  if (fs.existsSync(projectPath)) return projectPath;
+
+  throw new Error('Arquivo legal-documents.json não encontrado');
+}
+
 function loadLegalDocuments(): LegalDocumentsContainer {
   if (cachedDocuments) return cachedDocuments;
-  const filePath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shared/legal-documents.json');
-  
-  if (!fs.existsSync(filePath)) {
-    logger.error(`Arquivo legal-documents.json não encontrado em ${filePath}`);
-    throw new Error(`Arquivo legal-documents.json não encontrado`);
-  }
+  const filePath = getFilePath();
 
   const raw = fs.readFileSync(filePath, 'utf-8');
   cachedDocuments = JSON.parse(raw) as LegalDocumentsContainer;
