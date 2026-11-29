@@ -761,3 +761,79 @@ describe('cadastro', () => {
     expect(container.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
   });
 });
+
+describe('ImportacaoFinanceira integridade de confirmação e compensação', () => {
+  test('impede duplo envio simultâneo na confirmação, limpa prévia após sucesso e exibe compensação pendente', async () => {
+    const { ImportacaoFinanceira } = await import('./pages/ImportacaoFinanceira');
+    const { financialImportService } = await import('./services/api/importacao');
+    const { financialService } = await import('./services/api/financial');
+
+    let resolveConfirm;
+    const confirmSpy = vi.spyOn(financialImportService, 'confirmImport').mockImplementation(
+      () => new Promise((resolve) => {
+        resolveConfirm = resolve;
+      })
+    );
+    const previewSpy = vi.spyOn(financialImportService, 'previewCsv').mockResolvedValue({
+      headers: ['Data', 'Descricao', 'Valor'],
+      suggestedMapping: { date: 'Data', description: 'Descricao', value: 'Valor' },
+      summary: { rows: 1, entries: 1, exits: 0, invalid: 0, duplicates: 0, toReview: 0, willImport: 1 },
+      records: [
+        { id: 'tx-ui-1', date: '2026-08-05', description: 'Salário', value: 5000, category: 'Salário e outras receitas', subcategory: 'Salário', potentialDuplicate: false, manualReview: false },
+      ],
+      errors: [],
+    });
+    const fetchAllSpy = vi.spyOn(financialService, 'getAllFinancialData').mockResolvedValue({
+      salario: 0, contas: [], categorias: [], historico: [], vexpenses: [], importHistory: [], importedTransactions: [],
+    });
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+
+    const dispatch = vi.fn();
+    const { container } = render(
+      <MemoryRouter>
+        <FinancialContext.Provider value={{
+          state: {
+            categories: [],
+            accounts: [],
+            history: [],
+            importedTransactions: [],
+            importHistory: [
+              { id: 'batch-inc', fileName: 'falho.csv', importedAt: '2026-08-01T00:00:00.000Z', compensationStatus: 'incomplete', transactions: [] },
+            ],
+          },
+          dispatch,
+        }}>
+          <ImportacaoFinanceira />
+        </FinancialContext.Provider>
+      </MemoryRouter>
+    );
+
+    const view = within(container);
+    expect(view.getByText('Compensação SQLite pendente')).toBeInTheDocument();
+    expect(view.getByRole('button', { name: 'Tentar recuperação' })).toBeInTheDocument();
+
+    const fileInput = container.querySelector('input[type="file"]');
+    const file = new File(['Data;Descricao;Valor\n05/08/2026;Salario;5000'], 'sal.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => 'Data;Descricao;Valor\n05/08/2026;Salario;5000' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const confirmBtn = await view.findByRole('button', { name: /confirmar importação/i });
+    fireEvent.click(confirmBtn);
+    fireEvent.click(confirmBtn);
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveConfirm({ ok: true, importedCount: 1, historyId: 'import-ui-1' });
+    });
+
+    await waitFor(() => {
+      expect(view.queryByRole('button', { name: /confirmar importação/i })).not.toBeInTheDocument();
+    });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'SET_DATA' }));
+
+    confirmSpy.mockRestore();
+    previewSpy.mockRestore();
+    fetchAllSpy.mockRestore();
+    alertSpy.mockRestore();
+  });
+});

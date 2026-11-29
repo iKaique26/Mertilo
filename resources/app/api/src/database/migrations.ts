@@ -370,6 +370,25 @@ const migrations: Record<string, string> = {
     ALTER TABLE users ADD COLUMN date_of_birth TEXT;
     CREATE INDEX IF NOT EXISTS idx_users_date_of_birth ON users(date_of_birth);
   `,
+  '015_irpf_exercises_owner_unique': `
+    CREATE TABLE irpf_exercises_new (
+      id TEXT PRIMARY KEY,
+      year INTEGER NOT NULL,
+      status TEXT DEFAULT 'draft',
+      progress INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      user_id TEXT,
+      UNIQUE(user_id, year)
+    );
+    INSERT INTO irpf_exercises_new (id, year, status, progress, created_at, updated_at, user_id)
+    SELECT id, year, status, progress, created_at, updated_at, user_id FROM irpf_exercises;
+    DROP TABLE irpf_exercises;
+    ALTER TABLE irpf_exercises_new RENAME TO irpf_exercises;
+    CREATE INDEX IF NOT EXISTS idx_irpf_exercises_year ON irpf_exercises(year);
+    CREATE INDEX IF NOT EXISTS idx_irpf_exercises_user_year ON irpf_exercises(user_id, year);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_irpf_exercises_legacy_null_year ON irpf_exercises(year) WHERE user_id IS NULL;
+  `,
 };
 
 const migrationRequirements: Record<string, string[]> = {
@@ -478,6 +497,12 @@ function executeMigration(db: Database.Database, migrationName: string): void {
     throw new Error(`Migration não encontrada: ${migrationName}`);
   }
 
+  const needsForeignKeysOff = migrationName === '015_irpf_exercises_owner_unique';
+  const prevFk = needsForeignKeysOff ? Number(db.pragma('foreign_keys', { simple: true })) : 0;
+  if (needsForeignKeysOff) {
+    db.pragma('foreign_keys = OFF');
+  }
+
   try {
     // Remover comentários e linhas vazias
     let cleanSql = sql
@@ -506,6 +531,17 @@ function executeMigration(db: Database.Database, migrationName: string): void {
       if (migrationName === '014_users_date_of_birth' && columnExists(db, 'users', 'date_of_birth')) {
         cleanSql = 'CREATE INDEX IF NOT EXISTS idx_users_date_of_birth ON users(date_of_birth);';
       }
+      if (migrationName === '015_irpf_exercises_owner_unique') {
+        ensureUserIdColumn(db, 'irpf_exercises');
+        const tableDef = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='irpf_exercises'").get() as { sql?: string } | undefined;
+        if (tableDef?.sql && /UNIQUE\s*\(\s*user_id\s*,\s*year\s*\)/i.test(tableDef.sql)) {
+          cleanSql = [
+            'CREATE INDEX IF NOT EXISTS idx_irpf_exercises_year ON irpf_exercises(year);',
+            'CREATE INDEX IF NOT EXISTS idx_irpf_exercises_user_year ON irpf_exercises(user_id, year);',
+            'CREATE UNIQUE INDEX IF NOT EXISTS idx_irpf_exercises_legacy_null_year ON irpf_exercises(year) WHERE user_id IS NULL;',
+          ].join('\n');
+        }
+      }
       db.exec(cleanSql);
       db.prepare('INSERT OR IGNORE INTO schema_migrations (migration_name) VALUES (?)').run(migrationName);
     });
@@ -516,6 +552,10 @@ function executeMigration(db: Database.Database, migrationName: string): void {
   } catch (error) {
     logger.error(`❌ Erro na migration ${migrationName}:`, error);
     throw error;
+  } finally {
+    if (needsForeignKeysOff && prevFk) {
+      db.pragma('foreign_keys = ON');
+    }
   }
 }
 

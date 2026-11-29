@@ -3,6 +3,7 @@
  * Conecta dados de IRPF com histórico financeiro
  */
 
+import { randomUUID } from 'node:crypto';
 import { getDatabase } from '../database/db.js';
 import { logger } from '../utils/logger.js';
 
@@ -43,7 +44,7 @@ export const financialIntegrationService = {
       }
 
       // Criar linkage
-      const linkageId = `linkage_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const linkageId = `linkage_${randomUUID()}`;
 
       db.prepare(
         `INSERT INTO irpf_financial_linkage (id, exercise_id, irpf_income_id, financial_history_id, confirmed, created_at)

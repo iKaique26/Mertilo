@@ -150,8 +150,32 @@ test('Nubank e Neon passam por preview, confirmação, consulta e undo HTTP isol
 });
 
 test('restart real em child process preserva todo namespace HTTP', async () => {
+  // 3.5A HTTP + JSON + SQLite: ambos os usuarios importam salarios no mesmo ano (2034), reenvio e ignorado e undo limpa SQLite apos restart
+  const salCsvA = 'Data;Descricao;Debito;Credito\n05/03/2034;Salario Mensal A;;4500,00\n06/03/2034;Mercado Extra;120,00;';
+  const salCsvB = 'Data;Descricao;Debito;Credito\n05/03/2034;Salario Mensal B;;5500,00';
+  const prevA = await request('/api/financas/importacao/preview', json('POST', { csvText: salCsvA, fileName: 'sal-a.csv' }, tokenA));
+  const prevB = await request('/api/financas/importacao/preview', json('POST', { csvText: salCsvB, fileName: 'sal-b.csv' }, tokenB));
+  assert.equal(prevA.status, 200);
+  assert.equal(prevB.status, 200);
+
+  const [confA1, confA2, confB] = await Promise.all([
+    request('/api/financas/importacao/confirm', json('POST', { records: prevA.body.records, fileName: 'sal-a.csv' }, tokenA)),
+    request('/api/financas/importacao/confirm', json('POST', { records: prevA.body.records, fileName: 'sal-a.csv' }, tokenA)),
+    request('/api/financas/importacao/confirm', json('POST', { records: prevB.body.records, fileName: 'sal-b.csv' }, tokenB)),
+  ]);
+  assert.equal(confA1.status, 200);
+  assert.equal(confA2.status, 200);
+  assert.equal(confB.status, 200);
+  assert.equal(confA1.body.importedCount + confA2.body.importedCount, 2);
+  assert.equal(confB.body.importedCount, 1);
+
+  const batchAId = confA1.body.importedCount > 0 ? confA1.body.historyId : confA2.body.historyId;
+
   const beforeA = await request('/api/financas', { headers: { authorization: `Bearer ${tokenA}` } });
   const beforeB = await request('/api/financas', { headers: { authorization: `Bearer ${tokenB}` } });
+  assert.equal(beforeA.body.importedTransactions.length, 2);
+  assert.equal(beforeB.body.importedTransactions.length, 1);
+
   await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   await shutdownDatabase();
   const distIndex = path.resolve(process.cwd(), 'dist/index.js');
@@ -163,6 +187,23 @@ test('restart real em child process preserva todo namespace HTTP', async () => {
     const afterB = await fetch(`http://127.0.0.1:${port}/api/financas`, { headers: { authorization: `Bearer ${tokenB}` } }).then((response) => response.json());
     assert.deepEqual(afterA, beforeA.body);
     assert.deepEqual(afterB, beforeB.body);
+
+    const exAfterA = await fetch(`http://127.0.0.1:${port}/api/irpf/exercises`, { headers: { authorization: `Bearer ${tokenA}` } }).then((r) => r.json());
+    const exAfterB = await fetch(`http://127.0.0.1:${port}/api/irpf/exercises`, { headers: { authorization: `Bearer ${tokenB}` } }).then((r) => r.json());
+    const exA2034 = exAfterA.find((ex: any) => ex.year === 2034);
+    const exB2034 = exAfterB.find((ex: any) => ex.year === 2034);
+    assert.ok(exA2034 && exB2034 && exA2034.id !== exB2034.id);
+
+    const undoA = await fetch(`http://127.0.0.1:${port}/api/financas/importacao/${batchAId}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${tokenA}` },
+    });
+    assert.equal(undoA.status, 200);
+    const exAfterUndoA = await fetch(`http://127.0.0.1:${port}/api/irpf/exercises`, { headers: { authorization: `Bearer ${tokenA}` } }).then((r) => r.json());
+    assert.equal(exAfterUndoA.some((ex: any) => ex.year === 2034), false);
+
+    const exBStillIntact = await fetch(`http://127.0.0.1:${port}/api/irpf/exercises`, { headers: { authorization: `Bearer ${tokenB}` } }).then((r) => r.json());
+    assert.equal(exBStillIntact.some((ex: any) => ex.year === 2034), true);
   } finally {
     child.kill();
     await new Promise<void>((resolve) => child.once('exit', () => resolve()));

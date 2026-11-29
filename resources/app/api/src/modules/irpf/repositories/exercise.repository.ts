@@ -6,7 +6,7 @@ export const exercisesRepository = {
   create(year: number, userId?: string): IRPFExercise {
     // legacy-compatible: allow passing user_id later; overload in service can set user_id
     const db = getDatabase();
-    const id = `exercise_${Date.now()}_${randomUUID().slice(0, 8)}`;
+    const id = `exercise_${randomUUID()}`;
     const now = new Date().toISOString();
 
     const stmt = db.prepare(`
@@ -38,7 +38,7 @@ export const exercisesRepository = {
     const db = getDatabase();
     const stmt = userId
       ? db.prepare('SELECT * FROM irpf_exercises WHERE year = ? AND user_id = ?')
-      : db.prepare('SELECT * FROM irpf_exercises WHERE year = ?');
+      : db.prepare('SELECT * FROM irpf_exercises WHERE year = ? AND user_id IS NULL');
     return (stmt.get(year, ...(userId ? [userId] : [])) as IRPFExercise) || null;
   },
 

@@ -5,7 +5,7 @@ import type { IRPFIncome } from '../../../types.js';
 export const incomeRepository = {
   create(exerciseId: string, data: Omit<IRPFIncome, 'id' | 'created_at' | 'updated_at'>): IRPFIncome {
     const db = getDatabase();
-    const id = `income_${Date.now()}_${randomUUID().slice(0, 8)}`;
+    const id = `income_${randomUUID()}`;
     const now = new Date().toISOString();
 
     const stmt = db.prepare(`
@@ -63,6 +63,16 @@ export const incomeRepository = {
     }
     const stmt = db.prepare('SELECT * FROM irpf_income WHERE id = ?');
     return (stmt.get(id) as IRPFIncome) || null;
+  },
+
+  findBySources(sources: string[], userId: string): IRPFIncome[] {
+    if (!sources.length || !userId) return [];
+    const db = getDatabase();
+    const placeholders = sources.map(() => '?').join(', ');
+    const stmt = db.prepare(
+      `SELECT i.* FROM irpf_income i JOIN irpf_exercises e ON i.exercise_id = e.id WHERE e.user_id = ? AND i.source IN (${placeholders})`
+    );
+    return stmt.all(userId, ...sources) as IRPFIncome[];
   },
 
   update(id: string, data: Partial<IRPFIncome>, userId?: string): IRPFIncome | null {

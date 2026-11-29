@@ -35,7 +35,7 @@ function buildFinancialSummary(data: any, contas: any[], salario: number) {
     byCategory.set(name, (byCategory.get(name) || 0) + Math.abs(Number(item.value) || 0));
   }
   const categories = Array.from(byCategory, ([nome, gasto], index) => ({ id: `imported-${index}-${nome}`, nome, cor: '#6366F1', percentual: 0, gasto }));
-  const recentActivity = [...transactions.map((item: any) => ({ id: item.id, type: 'transaction', date: item.date || item.importedAt, description: item.description, value: item.value, category: item.category })), ...((data.importHistory || []).map((item: any) => ({ id: item.id, type: 'import', date: item.importedAt, description: item.fileName, value: item.summary?.imported || 0 })))]
+  const recentActivity = [...transactions.map((item: any) => ({ id: item.id, type: 'transaction', date: item.date || item.importedAt, description: item.description, value: item.value, category: item.category })), ...((data.importHistory || []).filter((item: any) => item.compensationStatus !== 'incomplete').map((item: any) => ({ id: item.id, type: 'import', date: item.importedAt, description: item.fileName, value: item.summary?.imported || 0 })))]
     .sort((a: any, b: any) => String(b.date).localeCompare(String(a.date))).slice(0, 10);
   return { summary: { saldoTotal: accountBalance + importedIncome - importedExpenses, receitaTotal: salario + importedIncome, despesasImportadas: importedExpenses, gastosPorCategoria: categories, atividadeRecente: recentActivity } };
 }

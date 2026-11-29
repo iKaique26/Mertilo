@@ -59,6 +59,7 @@ export interface ImportedFinancialTransaction {
   duplicateHash?: string;
   potentialDuplicate?: boolean;
   manualReview?: boolean;
+  transactionId?: string;
   line: number;
   importSource: string;
   importedAt: string;
@@ -83,6 +84,8 @@ export interface FinancialImportHistoryEntry {
   fileName: string;
   importedAt: string;
   compensationStatus?: 'incomplete';
+  syncedIncomeIds?: string[];
+  createdExerciseIds?: string[];
   summary: {
     total: number;
     imported: number;

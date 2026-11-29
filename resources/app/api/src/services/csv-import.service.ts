@@ -59,11 +59,15 @@ export class IncompleteImportCompensationError extends Error {
   }
 }
 
+function isIrpfSyncCandidate(record: { type?: string; category?: string; description?: string }): boolean {
+  return record?.type === 'entrada' && /sal[aá]rio|holerite|remunera[cç][aã]o/i.test(`${record.category || ''} ${record.description || ''}`);
+}
+
 function syncIncomeToIrpf(records: ImportRecord[], userId: string): { createdIncomeIds: string[]; exerciseIdsCreatedBySync: string[] } {
   const createdIncomeIds: string[] = [];
   const exerciseIdsCreatedBySync: string[] = [];
   try {
-    for (const record of records.filter((item) => item.type === 'entrada' && /sal[aá]rio|holerite|remunera[cç][aã]o/i.test(`${item.category} ${item.description}`))) {
+    for (const record of records.filter((item) => isIrpfSyncCandidate(item))) {
       const year = Number(record.date.slice(0, 4));
       const month = Number(record.date.slice(5, 7));
       if (!year || !month) continue;
@@ -74,7 +78,7 @@ function syncIncomeToIrpf(records: ImportRecord[], userId: string): { createdInc
           exerciseIdsCreatedBySync.push(exercise.id);
         } catch (error: any) {
           if (error?.code !== 'SQLITE_CONSTRAINT_UNIQUE' && !String(error?.message || '').includes('UNIQUE constraint failed')) throw error;
-          exercise = exercisesRepository.getByYear(year, userId) || exercisesRepository.getByYear(year);
+          exercise = exercisesRepository.getByYear(year, userId);
           if (!exercise) throw error;
         }
       }
@@ -180,6 +184,7 @@ export interface ImportRecord {
   duplicateHash?: string;
   potentialDuplicate?: boolean;
   manualReview?: boolean;
+  transactionId?: string;
   line: number;
   importSource: string;
   importedAt: string;
@@ -310,6 +315,13 @@ function parseMoney(raw: string | number | null | undefined): number | null {
   return negative ? -Math.abs(number) : number;
 }
 
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
+}
+
 function parseDate(value: string): string | null {
   const raw = String(value || '').trim();
   if (!raw) return null;
@@ -321,47 +333,89 @@ function parseDate(value: string): string | null {
 
   for (const format of candidates) {
     if (format === 'DD/MM/YYYY' && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(normalized)) {
-      const [d, m, y] = normalized.split('/');
-      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const [d, m, y] = normalized.split('/').map(Number);
+      if (isValidCalendarDate(y, m, d)) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      continue;
+    }
+    if (format === 'DD/MM/YYYY HH:mm:ss' && /^\d{1,2}\/\d{1,2}\/\d{4}\s\d{1,2}:\d{2}:\d{2}$/.test(normalized)) {
+      const [datePart, timePart] = normalized.split(' ');
+      const [d, m, y] = datePart.split('/').map(Number);
+      if (isValidCalendarDate(y, m, d)) {
+        const [hh, mm, ss] = timePart.split(':').map((part) => part.padStart(2, '0'));
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T${hh}:${mm}:${ss}`;
+      }
+      continue;
     }
     if (format === 'DD/MM/YYYY HH:mm' && /^\d{1,2}\/\d{1,2}\/\d{4}\s\d{1,2}:\d{2}$/.test(normalized)) {
       const [datePart, timePart] = normalized.split(' ');
-      const [d, m, y] = datePart.split('/');
-      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T${timePart}`;
+      const [d, m, y] = datePart.split('/').map(Number);
+      if (isValidCalendarDate(y, m, d)) {
+        const [hh, mm] = timePart.split(':').map((part) => part.padStart(2, '0'));
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T${hh}:${mm}`;
+      }
+      continue;
     }
     if (format === 'DD/MM/YY' && /^\d{1,2}\/\d{1,2}\/\d{2}$/.test(normalized)) {
-      const [d, m, y] = normalized.split('/');
-      return `20${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const [d, m, y] = normalized.split('/').map(Number);
+      if (isValidCalendarDate(2000 + y, m, d)) {
+        return `20${String(y).padStart(2, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      continue;
     }
     if (format === 'YYYY-MM-DD' && /^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
-      return normalized;
+      const [y, m, d] = normalized.split('-').map(Number);
+      if (isValidCalendarDate(y, m, d)) return normalized;
+      continue;
     }
     if (format === 'YYYY-MM-DDTHH:mm:ss' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(normalized)) {
-      return normalized;
+      const [y, m, d] = normalized.slice(0, 10).split('-').map(Number);
+      if (isValidCalendarDate(y, m, d)) return normalized;
+      continue;
     }
     if (format === 'YYYY/MM/DD' && /^\d{4}\/\d{2}\/\d{2}$/.test(normalized)) {
-      const [y, m, d] = normalized.split('/');
-      return `${y}-${m}-${d}`;
+      const [y, m, d] = normalized.split('/').map(Number);
+      if (isValidCalendarDate(y, m, d)) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      continue;
     }
     if (format === 'DD-MM-YYYY' && /^\d{1,2}-\d{1,2}-\d{4}$/.test(normalized)) {
-      const [d, m, y] = normalized.split('-');
-      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const [d, m, y] = normalized.split('-').map(Number);
+      if (isValidCalendarDate(y, m, d)) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      continue;
     }
     if (format === 'DD.MM.YYYY' && /^\d{1,2}\.\d{1,2}\.\d{4}$/.test(normalized)) {
-      const [d, m, y] = normalized.split('.');
-      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const [d, m, y] = normalized.split('.').map(Number);
+      if (isValidCalendarDate(y, m, d)) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      continue;
     }
     if (format === 'MM/DD/YYYY' && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(normalized)) {
-      const [m, d, y] = normalized.split('/');
-      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const [m, d, y] = normalized.split('/').map(Number);
+      if (isValidCalendarDate(y, m, d)) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      continue;
     }
     if (format === 'MM-DD-YYYY' && /^\d{1,2}-\d{1,2}-\d{4}$/.test(normalized)) {
-      const [m, d, y] = normalized.split('-');
-      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const [m, d, y] = normalized.split('-').map(Number);
+      if (isValidCalendarDate(y, m, d)) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      continue;
     }
     if (format === 'DD/MM' && /^\d{1,2}\/\d{1,2}$/.test(normalized)) {
-      const [d, m] = normalized.split('/');
-      return `${new Date().getFullYear()}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const [d, m] = normalized.split('/').map(Number);
+      const y = new Date().getFullYear();
+      if (isValidCalendarDate(y, m, d)) {
+        return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      continue;
     }
   }
 
@@ -499,7 +553,7 @@ function classifyTransaction(description: string, amount: number): { category: s
     if (matched) {
       const score = Math.min(0.92, 0.46 + rule.keywords.length * 0.02);
       if (score > best.confidence) {
-        best = { category: rule.category, subcategory: rule.subcategory, confidence: score, status: score >= 0.55 ? 'importado' : 'revisao' };
+        best = { category: rule.category, subcategory: rule.subcategory, confidence: score, status: score >= 0.50 ? 'importado' : 'revisao' };
       }
     }
   }
@@ -518,7 +572,97 @@ function buildDuplicateHash(record: { date: string; description: string; value: 
 }
 
 function buildDuplicateMatchKey(record: { date: string; description: string; value: number; account?: string }): string {
-  return `${record.date}::${Math.abs(record.value).toFixed(2)}::${normalizeDescription(record.description)}`;
+  const dateDay = String(record.date || '').trim().slice(0, 10);
+  return `${dateDay}::${Math.abs(Number(record.value) || 0).toFixed(2)}::${normalizeDescription(record.description)}`;
+}
+
+interface ExistingPoolEntry {
+  id?: string;
+  account?: string;
+  type?: string;
+  dateRaw: string;
+  transactionId?: string;
+  consumed: boolean;
+  description: string;
+  value: number;
+}
+
+interface ExistingMatchPool {
+  existingIds: Set<string>;
+  byTransactionId: Map<string, ExistingPoolEntry[]>;
+  byMatchKey: Map<string, ExistingPoolEntry[]>;
+}
+
+function isMatchKeyEqual(candidate: { date: string; description: string; value: number; account?: string }, existing: ExistingPoolEntry): boolean {
+  const candDate = String(candidate.date || '').trim().slice(0, 10);
+  const existingDate = String(existing.dateRaw).trim().slice(0, 10);
+  if (candDate !== existingDate) return false;
+
+  const candDesc = normalizeDescription(candidate.description);
+  const existingDesc = normalizeDescription(existing.description);
+  if (candDesc !== existingDesc) return false;
+
+  const candValue = Math.abs(Number(candidate.value) || 0);
+  const existingValue = Math.abs(Number(existing.value) || 0);
+  if (candValue !== existingValue) return false;
+
+  // Account: match if both have same account, or both have no account
+  const candAcc = candidate.account ? String(candidate.account).trim() : '';
+  const existingAcc = existing.account ? String(existing.account).trim() : '';
+  if (candAcc !== existingAcc) return false;
+
+  return true;
+}
+
+function buildExistingMatchPool(existingRecords: any[]): { existingIds: Set<string>; existingEntries: Map<string, ExistingPoolEntry> } {
+  const existingIds = new Set<string>;
+  const existingEntries = new Map<string, ExistingPoolEntry>();
+
+  for (const existingItem of existingRecords) {
+    if (!existingItem || typeof existingItem !== 'object') continue;
+    if (existingItem.id) existingIds.add(String(existingItem.id));
+
+    const acc = existingItem.account ? String(existingItem.account).trim().toLowerCase() : '';
+    const key = `${String(existingItem.date || '').trim().slice(0, 10)}|${normalizeDescription(String(existingItem.description || '')).toLowerCase()}|${Math.abs(Number(existingItem.value) || 0)}|${acc}`;
+    const entry: ExistingPoolEntry = {
+      id: existingItem.id ? String(existingItem.id) : undefined,
+      description: String(existingItem.description || '').trim(),
+      value: Number(existingItem.value) || 0,
+      dateRaw: String(existingItem.date || '').trim(),
+      account: existingItem.account ? String(existingItem.account).trim() : undefined,
+      consumed: false,
+    };
+    // Store by composite key (including account); keep first entry for each unique key
+    if (!existingEntries.has(key)) {
+      existingEntries.set(key, entry);
+    }
+  }
+
+  return { existingIds, existingEntries };
+}
+
+function claimExistingMatch(
+  pool: { existingIds: Set<string>; existingEntries: Map<string, ExistingPoolEntry> },
+  candidate: { id?: string; date: string; description: string; value: number; account?: string; type?: string; transactionId?: string },
+  options: { checkId?: boolean } = {}
+): boolean {
+  if (options.checkId && candidate.id && pool.existingIds.has(candidate.id)) {
+    return true;
+  }
+
+  const candAcc = candidate.account ? String(candidate.account).trim().toLowerCase() : '';
+  const key = `${String(candidate.date || '').trim().slice(0, 10)}|${normalizeDescription(String(candidate.description || '')).toLowerCase()}|${Math.abs(Number(candidate.value) || 0)}|${candAcc}`;
+
+  const existing = pool.existingEntries.get(key);
+
+  if (!existing) return false;
+
+  // Avoid matching already-consumed entries (prevents double-counting duplicates)
+  if (existing.consumed) return false;
+
+  // Mark as consumed so it won't match again
+  existing.consumed = true;
+  return true;
 }
 
 function requireUserId(userId: string | undefined): string {
@@ -562,14 +706,7 @@ export function parseCsvPreview(rawCsv: string, options: { userId?: string; file
   const allRecords: ImportRecord[] = [];
   const errors: Array<{ line: number; message: string }> = [];
   const existing = options.existingRecords || getExistingImportedTransactions(userId);
-
-  const seenHashes = new Map<string, number>();
-  for (const existingItem of existing) {
-    const hash = existingItem.duplicateHash || buildDuplicateHash({ date: existingItem.date, description: existingItem.description, value: existingItem.value, account: existingItem.account });
-    const matchKey = buildDuplicateMatchKey({ date: existingItem.date, description: existingItem.description, value: existingItem.value, account: existingItem.account });
-    seenHashes.set(hash, (seenHashes.get(hash) || 0) + 1);
-    seenHashes.set(matchKey, (seenHashes.get(matchKey) || 0) + 1);
-  }
+  const existingPool = buildExistingMatchPool(existing);
 
   for (let i = headerIdx + 1; i < rows.length; i += 1) {
     const { row, line: physicalLine } = rows[i];
@@ -579,7 +716,7 @@ export function parseCsvPreview(rawCsv: string, options: { userId?: string; file
     }
 
     const dateText = resolveColumnValue(recordMap, suggestedMapping.date) ?? '';
-    const descriptionText = resolveColumnValue(recordMap, suggestedMapping.description) ?? '';
+    const descriptionText = (resolveColumnValue(recordMap, suggestedMapping.description) ?? '').trim();
     const rawValueText = resolveColumnValue(recordMap, suggestedMapping.value) ?? '';
     const debitText = resolveColumnValue(recordMap, suggestedMapping.debit) ?? '';
     const creditText = resolveColumnValue(recordMap, suggestedMapping.credit) ?? '';
@@ -604,18 +741,21 @@ export function parseCsvPreview(rawCsv: string, options: { userId?: string; file
 
     const type: ImportDirection = numericValue >= 0 ? 'entrada' : 'saída';
     const classification = classifyTransaction(normalizedDescription, numericValue);
-    const hash = buildDuplicateHash({ date: parsedDate, description: normalizedDescription, value: numericValue, account: suggestedMapping.account ? (resolveColumnValue(recordMap, suggestedMapping.account) ?? '') : undefined });
-    const matchKey = buildDuplicateMatchKey({ date: parsedDate, description: normalizedDescription, value: numericValue, account: suggestedMapping.account ? (resolveColumnValue(recordMap, suggestedMapping.account) ?? '') : undefined });
-    const duplicateCount = seenHashes.get(hash) || seenHashes.get(matchKey) || 0;
-    const potentialDuplicate = duplicateCount > 0;
-    if (potentialDuplicate) {
-      seenHashes.set(hash, duplicateCount + 1);
-      seenHashes.set(matchKey, duplicateCount + 1);
-    }
+    const accountValue = (resolveColumnValue(recordMap, suggestedMapping.account) || '').trim() || undefined;
+    const transactionIdValue = (resolveColumnValue(recordMap, suggestedMapping.transactionId) || '').trim() || undefined;
+    const hash = buildDuplicateHash({ date: parsedDate, description: normalizedDescription, value: numericValue, account: accountValue });
+    const potentialDuplicate = claimExistingMatch(existingPool, {
+      date: parsedDate,
+      description: normalizedDescription,
+      value: numericValue,
+      account: accountValue,
+      type,
+      transactionId: transactionIdValue,
+    });
 
     const record: ImportRecord = {
       userId,
-      id: `${Date.now()}-${i}`,
+      id: `tx-${randomUUID()}`,
       date: parsedDate,
       description: normalizedDescription,
       normalizedDescription: normalizeDescription(normalizedDescription),
@@ -625,7 +765,8 @@ export function parseCsvPreview(rawCsv: string, options: { userId?: string; file
       category: classification.category,
       subcategory: classification.subcategory,
       confidence: classification.confidence,
-      account: resolveColumnValue(recordMap, suggestedMapping.account) || undefined,
+      account: accountValue,
+      transactionId: transactionIdValue,
       source: options.fileName || 'CSV importado',
       status: classification.status,
       duplicateHash: hash,
@@ -640,7 +781,7 @@ export function parseCsvPreview(rawCsv: string, options: { userId?: string; file
   }
 
   const summary = {
-    rows: rows.length - 1,
+    rows: Math.max(0, rows.length - headerIdx - 1),
     entries: allRecords.filter((record) => record.type === 'entrada').length,
     exits: allRecords.filter((record) => record.type === 'saída').length,
     invalid: errors.length,
@@ -673,7 +814,7 @@ function ensureCategory(data: any, categoryName: string, userId: string): void {
   data.categorias = [
     ...(data.categorias || []),
     {
-      id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: `cat-${randomUUID()}`,
       userId,
       nome: name,
       cor: palette[(data.categorias || []).length % palette.length],
@@ -733,7 +874,33 @@ export function rebuildImportedMonthHistory(data: any, userId?: string): void {
 
 export function deleteImportedTransaction(userId: string | undefined, transactionId: string): { ok: boolean; removed: boolean; transactionId?: string; reason?: string } {
   const ownerId = requireUserId(userId);
-  return updateUserData<{ ok: boolean; removed: boolean; transactionId?: string; reason?: string }>(ownerId, (data) => {
+  const preCheck = readUserData(ownerId);
+  const preTarget = (Array.isArray(preCheck.importedTransactions) ? preCheck.importedTransactions : []).find(
+    (record: any) => record.id === transactionId && record.userId === ownerId
+  );
+
+  if (!preTarget) {
+    return { ok: false, removed: false, reason: 'Transação não encontrada' };
+  }
+
+  const affectedBatchHasSync = (Array.isArray(preCheck.importHistory) ? preCheck.importHistory : []).some(
+    (batch: any) =>
+      batch.userId === ownerId &&
+      Array.isArray(batch.transactions) &&
+      batch.transactions.some((tx: any) => tx.id === transactionId) &&
+      Array.isArray(batch.syncedIncomeIds) &&
+      batch.syncedIncomeIds.length > 0
+  );
+
+  if (isIrpfSyncCandidate(preTarget) || affectedBatchHasSync) {
+    const linkedIncomes = incomeRepository.findBySources([`financial-import:${transactionId}`], ownerId);
+    for (const income of linkedIncomes) {
+      incomeRepository.delete(income.id, ownerId);
+    }
+  }
+
+  const emptiedExercises: string[] = [];
+  const res = updateUserData<{ ok: boolean; removed: boolean; transactionId?: string; reason?: string }>(ownerId, (data) => {
     const currentTransactions = Array.isArray(data.importedTransactions) ? data.importedTransactions : [];
     const target = currentTransactions.find((record: any) => record.id === transactionId && record.userId === ownerId);
 
@@ -744,6 +911,9 @@ export function deleteImportedTransaction(userId: string | undefined, transactio
     data.importedTransactions = currentTransactions.filter((record: any) => !(record.id === transactionId && record.userId === ownerId));
     data.importHistory = Array.isArray(data.importHistory) ? data.importHistory.map((batch: any) => {
       const nextTransactions = Array.isArray(batch.transactions) ? batch.transactions.filter((record: any) => record.id !== transactionId) : [];
+      if (nextTransactions.length === 0 && Array.isArray(batch.createdExerciseIds) && batch.createdExerciseIds.length > 0) {
+        emptiedExercises.push(...batch.createdExerciseIds);
+      }
       const summary = batch.summary || { total: 0, imported: 0, duplicates: 0, invalid: 0, toReview: 0 };
       return {
         ...batch,
@@ -761,6 +931,18 @@ export function deleteImportedTransaction(userId: string | undefined, transactio
     rebuildImportedMonthHistory(data, ownerId);
     return { data, result: { ok: true, removed: true, transactionId } };
   });
+
+  if (emptiedExercises.length > 0) {
+    for (const exerciseId of Array.from(new Set(emptiedExercises))) {
+      try {
+        if (incomeRepository.getAll(exerciseId, ownerId).length === 0) {
+          exercisesRepository.delete(exerciseId, ownerId);
+        }
+      } catch { /* ignore best-effort empty exercise cleanup on single tx delete */ }
+    }
+  }
+
+  return res;
 }
 
 export function getPendingImportCompensations(userId: string | undefined): ImportCompensationRecord[] {
@@ -819,13 +1001,13 @@ export function recoverPendingImportCompensations(userId: string | undefined, ba
         latest.pendingCompensations = currentPending.map((entry) =>
           entry.batchId === target.batchId
             ? {
-                ...entry,
-                pendingIncomeIds: result.pendingIncomeIds,
-                pendingExerciseIds: result.pendingExerciseIds,
-                attempts: entry.attempts + 1,
-                lastError: result.errors.join('; ') || entry.lastError,
-                updatedAt: now,
-              }
+              ...entry,
+              pendingIncomeIds: result.pendingIncomeIds,
+              pendingExerciseIds: result.pendingExerciseIds,
+              attempts: entry.attempts + 1,
+              lastError: result.errors.join('; ') || entry.lastError,
+              updatedAt: now,
+            }
             : entry
         );
       }
@@ -869,74 +1051,254 @@ export function undoCsvImport(userId: string | undefined, importId: string): { o
     return { ok: true, revertedCount: pendingForBatch.transactionIds.length, importId };
   }
 
+  const snapshot = readUserData(ownerId);
+  const currentImports = Array.isArray(snapshot.importHistory) ? snapshot.importHistory : [];
+  const batchSnapshot = currentImports.find((entry: any) => entry.id === importId && entry.userId === ownerId);
+
+  if (!batchSnapshot) {
+    return { ok: false, revertedCount: 0, reason: 'Importação não encontrada' };
+  }
+
+  const batchTransactions = Array.isArray(batchSnapshot.transactions) ? batchSnapshot.transactions : [];
+  const removedIds = batchTransactions.map((record: any) => String(record.id)).filter(Boolean);
+  const hasSyncCandidates =
+    batchTransactions.some((record: any) => isIrpfSyncCandidate(record)) ||
+    (Array.isArray(batchSnapshot.syncedIncomeIds) && batchSnapshot.syncedIncomeIds.length > 0) ||
+    (Array.isArray(batchSnapshot.createdExerciseIds) && batchSnapshot.createdExerciseIds.length > 0);
+
+  if (hasSyncCandidates) {
+    const sources = removedIds.map((id) => `financial-import:${id}`);
+    const bySourceIds = sources.length > 0 ? incomeRepository.findBySources(sources, ownerId).map((inc) => inc.id) : [];
+    const recordedIncomeIds = Array.isArray(batchSnapshot.syncedIncomeIds) ? batchSnapshot.syncedIncomeIds : [];
+    const incomeIdsToDelete = Array.from(new Set([...bySourceIds, ...recordedIncomeIds]));
+    const exerciseIdsToCheck = Array.isArray(batchSnapshot.createdExerciseIds) ? batchSnapshot.createdExerciseIds : [];
+
+    if (incomeIdsToDelete.length > 0 || exerciseIdsToCheck.length > 0) {
+      const compensation = compensateSqliteBatch(ownerId, incomeIdsToDelete, exerciseIdsToCheck);
+      const stillPending = compensation.pendingIncomeIds.length > 0 || compensation.pendingExerciseIds.length > 0;
+      if (stillPending) {
+        const now = new Date().toISOString();
+        const removedIdSet = new Set(removedIds);
+        const errorDetail = compensation.errors.join('; ') || 'Falha parcial durante exclusão no SQLite.';
+        updateUserData(ownerId, (data) => {
+          data.importHistory = (Array.isArray(data.importHistory) ? data.importHistory : []).map((entry: any) =>
+            entry.id === importId ? { ...entry, compensationStatus: 'incomplete' } : entry
+          );
+          data.importedTransactions = (Array.isArray(data.importedTransactions) ? data.importedTransactions : []).filter(
+            (record: any) => !(removedIdSet.has(record.id) && record.userId === ownerId)
+          );
+          const existingPending = Array.isArray(data.pendingCompensations) ? data.pendingCompensations : [];
+          data.pendingCompensations = [
+            ...existingPending.filter((entry) => entry.batchId !== importId),
+            {
+              batchId: importId,
+              userId: ownerId,
+              status: 'compensation_incomplete',
+              pendingIncomeIds: compensation.pendingIncomeIds,
+              pendingExerciseIds: compensation.pendingExerciseIds,
+              transactionIds: removedIds,
+              attempts: 1,
+              lastError: errorDetail,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ];
+          rebuildImportedMonthHistory(data, ownerId);
+          return { data, result: true };
+        });
+
+        return {
+          ok: false,
+          revertedCount: 0,
+          importId,
+          reason: 'Compensação SQLite pendente não pôde ser concluída.',
+        };
+      }
+    }
+  }
+
   return updateUserData<{ ok: boolean; revertedCount: number; importId?: string; reason?: string }>(ownerId, (data) => {
-    const currentImports = Array.isArray(data.importHistory) ? data.importHistory : [];
-    const batch = currentImports.find((entry: any) => entry.id === importId && entry.userId === ownerId);
+    const imports = Array.isArray(data.importHistory) ? data.importHistory : [];
+    const batch = imports.find((entry: any) => entry.id === importId && entry.userId === ownerId);
 
     if (!batch) {
       return { data, result: { ok: false, revertedCount: 0, reason: 'Importação não encontrada' } };
     }
 
-    const removedIds = new Set((Array.isArray(batch.transactions) ? batch.transactions : []).map((record: any) => record.id));
-    data.importHistory = currentImports.filter((entry: any) => !(entry.id === importId && entry.userId === ownerId));
-    data.importedTransactions = Array.isArray(data.importedTransactions) ? data.importedTransactions.filter((record: any) => !(removedIds.has(record.id) && record.userId === ownerId)) : [];
+    const removedIdSet = new Set((Array.isArray(batch.transactions) ? batch.transactions : []).map((record: any) => record.id));
+    data.importHistory = imports.filter((entry: any) => !(entry.id === importId && entry.userId === ownerId));
+    data.importedTransactions = Array.isArray(data.importedTransactions)
+      ? data.importedTransactions.filter((record: any) => !(removedIdSet.has(record.id) && record.userId === ownerId))
+      : [];
 
     rebuildImportedMonthHistory(data, ownerId);
-    return { data, result: { ok: true, revertedCount: removedIds.size, importId } };
+    return { data, result: { ok: true, revertedCount: removedIdSet.size, importId } };
   });
 }
 
-export function confirmCsvImport(payload: { userId?: string; records: ImportRecord[]; fileName?: string }): { ok: boolean; importedCount: number; historyId: string; summary: { total: number; imported: number; duplicates: number; invalid: number; toReview: number }; } {
+export function confirmCsvImport(payload: { userId?: string; records: ImportRecord[]; fileName?: string }): {
+  ok: boolean;
+  importedCount: number;
+  historyId: string;
+  duplicate?: boolean;
+  summary: { total: number; imported: number; duplicates: number; invalid: number; toReview: number };
+} {
   const ownerId = requireUserId(payload.userId);
   const records = Array.isArray(payload.records) ? payload.records : [];
+  const explicitDuplicateCount = records.filter((record) => record.potentialDuplicate).length;
+  const toReviewCount = records.filter((record) => record.manualReview).length;
   const validRecords = records.filter((record) => !record.potentialDuplicate && !record.manualReview && !!record.date && Number.isFinite(record.value));
 
-  const ownerRecords = validRecords.map((record) => ({ ...record, userId: ownerId }));
-  const importBatchId = `import-${Date.now()}-${randomUUID().slice(0, 6)}`;
-  const importBatch = {
-    userId: ownerId,
-    id: importBatchId,
-    fileName: payload.fileName || 'importacao.csv',
-    importedAt: new Date().toISOString(),
-    summary: {
-      total: records.length,
-      imported: ownerRecords.length,
-      duplicates: records.filter((record) => record.potentialDuplicate).length,
-      invalid: 0,
-      toReview: records.filter((record) => record.manualReview).length,
-    },
-    transactions: ownerRecords,
-  };
+  const importBatchId = `import-${randomUUID()}`;
+  const importedAtNow = new Date().toISOString();
 
-  const newTransactions = ownerRecords.map((record) => ({
-    ...record,
-    userId: ownerId,
-    value: Number(record.value.toFixed(2)),
-    duplicateHash: record.duplicateHash || buildDuplicateHash(record as any),
-  }));
-  const newTransactionIds = new Set(newTransactions.map((tx) => tx.id));
-
-  // 1. Gravação protegida com lock transacional no JSON
-  updateUserData(ownerId, (data) => {
-    for (const record of validRecords) {
-      ensureCategory(data, record.category, ownerId);
-    }
+  // 1. Gravação protegida com lock transacional e deduplicação atômica no JSON
+  const jsonStage = updateUserData<{
+    skippedAllDuplicates: boolean;
+    existingBatchId: string;
+    newTransactions: ImportRecord[];
+    importBatch: any;
+  }>(ownerId, (data) => {
     const existingImports = Array.isArray(data.importHistory) ? data.importHistory : [];
     const existingTransactions = Array.isArray(data.importedTransactions) ? data.importedTransactions : [];
+    const existingPool = buildExistingMatchPool(existingTransactions);
+    const seenBatchIds = new Set<string>();
+
+    const dedupedRecords: ImportRecord[] = [];
+    let duplicatesSkipped = 0;
+
+    for (const record of validRecords) {
+      const candidateId = record.id ? String(record.id) : `tx-${randomUUID()}`;
+      if (seenBatchIds.has(candidateId)) {
+        duplicatesSkipped += 1;
+        continue;
+      }
+
+      const candidateNormalized = {
+        ...record,
+        id: candidateId,
+        userId: ownerId,
+        description: String(record.description || '').trim() || 'Movimentação sem descrição',
+        value: Number(Number(record.value).toFixed(2)),
+        account: record.account ? String(record.account).trim() : undefined,
+        transactionId: record.transactionId ? String(record.transactionId).trim() : undefined,
+      };
+
+      if (claimExistingMatch(existingPool, candidateNormalized, { checkId: true })) {
+        duplicatesSkipped += 1;
+        continue;
+      }
+
+      seenBatchIds.add(candidateId);
+      dedupedRecords.push({
+        ...candidateNormalized,
+        duplicateHash: candidateNormalized.duplicateHash || buildDuplicateHash(candidateNormalized as any),
+      });
+    }
+
+    if (records.length > 0 && dedupedRecords.length === 0 && duplicatesSkipped > 0) {
+      const incomingIdSet = new Set(validRecords.map((r) => String(r.id || '')));
+      const matchingBatch = existingImports.find(
+        (batch: any) =>
+          batch.userId === ownerId &&
+          Array.isArray(batch.transactions) &&
+          batch.transactions.some((tx: any) => incomingIdSet.has(String(tx.id || '')))
+      );
+      return {
+        data,
+        result: {
+          skippedAllDuplicates: true,
+          existingBatchId: matchingBatch?.id || '',
+          newTransactions: [],
+          importBatch: {
+            summary: {
+              total: records.length,
+              imported: 0,
+              duplicates: explicitDuplicateCount + duplicatesSkipped,
+              invalid: 0,
+              toReview: toReviewCount,
+            },
+          },
+        },
+      };
+    }
+
+    for (const record of dedupedRecords) {
+      ensureCategory(data, record.category, ownerId);
+    }
+
+    const importBatch = {
+      userId: ownerId,
+      id: importBatchId,
+      fileName: payload.fileName || 'importacao.csv',
+      importedAt: importedAtNow,
+      summary: {
+        total: records.length,
+        imported: dedupedRecords.length,
+        duplicates: explicitDuplicateCount + duplicatesSkipped,
+        invalid: 0,
+        toReview: toReviewCount,
+      },
+      transactions: dedupedRecords,
+    };
 
     data.importHistory = [importBatch, ...existingImports];
-    data.importedTransactions = [...existingTransactions, ...newTransactions];
+    data.importedTransactions = [...existingTransactions, ...dedupedRecords];
     rebuildImportedMonthHistory(data, ownerId);
-    return { data, result: true };
+    return {
+      data,
+      result: {
+        skippedAllDuplicates: false,
+        existingBatchId: '',
+        newTransactions: dedupedRecords,
+        importBatch,
+      },
+    };
   });
+
+  if (jsonStage.skippedAllDuplicates) {
+    return {
+      ok: true,
+      importedCount: 0,
+      historyId: jsonStage.existingBatchId,
+      duplicate: true,
+      summary: jsonStage.importBatch.summary,
+    };
+  }
+
+  const newTransactions = jsonStage.newTransactions;
+  const newTransactionIds = new Set(newTransactions.map((tx) => tx.id));
+  if (newTransactions.length === 0) {
+    return {
+      ok: true,
+      importedCount: 0,
+      historyId: jsonStage.importBatch.id,
+      summary: jsonStage.importBatch.summary,
+    };
+  }
 
   // 2. Sincronização SQLite com compensação cirúrgica e registro de estado caso falhe parcialmente
   let createdIncomeIds: string[] = [];
   let createdExerciseIds: string[] = [];
   try {
-    const syncResult = syncIncomeToIrpf(ownerRecords, ownerId);
+    const syncResult = syncIncomeToIrpf(newTransactions, ownerId);
     createdIncomeIds = syncResult.createdIncomeIds;
     createdExerciseIds = syncResult.exerciseIdsCreatedBySync;
+
+    if (createdIncomeIds.length > 0 || createdExerciseIds.length > 0) {
+      updateUserData(ownerId, (data) => {
+        data.importHistory = (Array.isArray(data.importHistory) ? data.importHistory : []).map((batch: any) =>
+          batch.id === importBatchId
+            ? {
+              ...batch,
+              ...(createdIncomeIds.length > 0 ? { syncedIncomeIds: createdIncomeIds } : {}),
+              ...(createdExerciseIds.length > 0 ? { createdExerciseIds: createdExerciseIds } : {}),
+            }
+            : batch
+        );
+        return { data, result: true };
+      });
+    }
   } catch (error) {
     if (error instanceof SqliteSyncError) {
       createdIncomeIds = error.createdIncomeIds;
@@ -1002,8 +1364,8 @@ export function confirmCsvImport(payload: { userId?: string; records: ImportReco
 
   return {
     ok: true,
-    importedCount: validRecords.length,
-    historyId: importBatch.id,
-    summary: importBatch.summary,
+    importedCount: newTransactions.length,
+    historyId: jsonStage.importBatch.id,
+    summary: jsonStage.importBatch.summary,
   };
 }

@@ -34,6 +34,7 @@ export function ImportacaoFinanceira() {
   }, [preview.headers]);
   const [undoingImportId, setUndoingImportId] = useState(null);
   const [removingTransactionId, setRemovingTransactionId] = useState(null);
+  const confirmingRef = useRef(false);
   const categories = state.categories || [];
   const { importedTransactions = [], importHistory = [] } = state;
   const history = state.history ?? state.historico ?? [];
@@ -74,23 +75,37 @@ export function ImportacaoFinanceira() {
   }
 
   async function handleConfirm() {
+    if (confirmingRef.current) return;
     if (!preview.records || preview.records.length === 0) {
       setError('Nenhuma transação válida para confirmar.');
       return;
     }
 
+    const readyRecords = preview.records.filter((record) => !record.potentialDuplicate && !record.manualReview);
+    if (readyRecords.length === 0) {
+      setError('Nenhuma transação pronta para importar (apenas duplicatas ou itens para revisão).');
+      return;
+    }
+
+    confirmingRef.current = true;
     setUploading(true);
     setError('');
     try {
       const result = await financialImportService.confirmImport(preview.records, fileName || 'importacao.csv');
       const refreshed = await financialService.getAllFinancialData();
       dispatch({ type: 'SET_DATA', payload: refreshed });
-      setPreview((current) => ({ ...current, summary: { ...current.summary, willImport: result.importedCount } }));
+      setPreview(previewFallback);
+      setLastCsvText('');
+      setFileName('');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       setError('');
       window.alert(`Importação concluída: ${result.importedCount} registros gravados.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao confirmar importação.');
     } finally {
+      confirmingRef.current = false;
       setUploading(false);
     }
   }
@@ -246,6 +261,11 @@ export function ImportacaoFinanceira() {
               <strong>{batch.fileName}</strong>
               <div style={{ color: 'var(--color-text-secondary)', fontSize: '0.8rem', marginTop: '0.2rem' }}>
                 {new Date(batch.importedAt).toLocaleString('pt-BR')} · {batch.transactions?.length || 0} transações
+                {batch.compensationStatus === 'incomplete' && (
+                  <span style={{ color: 'var(--color-danger)', marginLeft: '0.5rem', fontWeight: 600 }}>
+                    Compensação SQLite pendente
+                  </span>
+                )}
               </div>
             </div>
             <button
@@ -253,7 +273,11 @@ export function ImportacaoFinanceira() {
               onClick={() => handleUndoImport(batch.id)}
               disabled={undoingImportId === batch.id}
             >
-              {undoingImportId === batch.id ? 'Desfazendo...' : 'Desfazer importação'}
+              {undoingImportId === batch.id
+                ? 'Desfazendo...'
+                : batch.compensationStatus === 'incomplete'
+                  ? 'Tentar recuperação'
+                  : 'Desfazer importação'}
             </button>
           </div>
         ))}
