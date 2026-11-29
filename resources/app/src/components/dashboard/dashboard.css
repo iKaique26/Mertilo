@@ -46,24 +46,22 @@
 
 /* --- 3. Card localizado em Seu patrimônio --- */
 .hero-card {
+  /* Identidade visual Mertilo: fundo preservado, border sutil */
   background: var(--dashboard-bg-primary);
   border: 1px solid var(--dashboard-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   
-  /* Aumentei o padding interno para dar respiro, 
-     mas vou usar flexbox para não deixar o conteúdo perdido */
-  padding: 2.5rem;
+  /* Padding responsivo: compacto em desktop, proporcional em mobile */
+  padding: clamp(1.5rem, 2vw, 2rem);
   
   position: relative;
   overflow: hidden;
   
-  box-shadow: 0 4px 20px -5px rgba(0, 0, 0, 0.3);
-  
-
+  /* Removido box-shadow excesso e justify-content: center que criava espaço vazio */
+  /* Flex layout alinhado ao início (topo-esquerda) para conteúdo denso */
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-height: 220px; /* Evita que o card fique muito baixo */
+  align-items: flex-start;
 }
 
 .hero-card .eyebrow {

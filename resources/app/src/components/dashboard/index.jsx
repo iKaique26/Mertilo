@@ -26,7 +26,7 @@ function formatCurrency(value) {
 }
 
 // ============================================================
-// HERO CARD
+// SEU SALDO 
 // ============================================================
 
 /**
@@ -43,54 +43,33 @@ export function HeroCard({ saldo }) {
     : 'Saldo após subtrair despesas das receitas';
 
   return (
-    <section className="hero-card"
-         style={{ 
-           background: 'var(--color-bg-secondary)',
-           border: '1px solid var(--color-border)',
-           borderRadius: 'var(--radius-md)'
-         }}>
-      <div style={{ padding: '2rem 1.5rem' }}>
-        <p className="eyebrow light" style={{ 
-          color: 'var(--color-text-secondary)', 
-          fontSize: '0.75rem',
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em'
-        }}>Seu patrimônio</p>
-        <h2 style={{ 
-          color: 'var(--color-text-primary)', 
-          margin: '0.75rem 0',
-          fontSize: '1.25rem',
-          fontWeight: '600'
-        }}>Saldo total</h2>
-        <p style={{
-          color: 'var(--color-text-muted)',
-          fontSize: '0.875rem',
-          marginBottom: '1.25rem'
-        }}>
-          {microcopy}
-        </p>
-        <div className="hero-amount" style={{ 
-          color: isPositive ? 'var(--color-success)' : 'var(--color-danger)',
-          fontSize: '2rem',
-          fontWeight: '700',
-          marginBottom: '0.5rem'
-        }}>
-          {formatCurrency(saldo)}
-        </div>
-        <div className="hero-trend" style={{ 
-          color: isPositive ? 'var(--color-success)' : 'var(--color-danger)',
-          fontSize: '0.875rem',
-          marginTop: '0.5rem'
-        }}>
-          {isPositive ? (
-            <TrendingUp size={20} />
-          ) : (
-            <TrendingDown size={20} />
-          )}
-          <span style={{ marginLeft: '0.5rem', color: 'var(--color-text-muted)' }}>
-            {' ' + (isPositive ? 'positivo' : 'negativo')}
-          </span>
-        </div>
+    <section className="hero-card">
+      <p className="eyebrow light">Seu patrimônio</p>
+      <h2>Saldo total</h2>
+      <p style={{ color: 'var(--color-text-muted)', marginBottom: '0.75rem' }}>
+        {microcopy}
+      </p>
+      <div className="hero-amount" style={{ 
+        color: isPositive ? 'var(--color-success)' : 'var(--color-danger)',
+        fontSize: '2rem',
+        fontWeight: '700',
+        marginBottom: '0.25rem'
+      }}>
+        {formatCurrency(saldo)}
+      </div>
+      <div className="hero-trend" style={{ 
+        color: isPositive ? 'var(--color-success)' : 'var(--color-danger)',
+        fontSize: '0.875rem',
+        marginTop: '0.25rem'
+      }}>
+        {isPositive ? (
+          <TrendingUp size={20} />
+        ) : (
+          <TrendingDown size={20} />
+        )}
+        <span style={{ marginLeft: '0.5rem', color: 'var(--color-text-muted)' }}>
+          {' ' + (isPositive ? 'positivo' : 'negativo')}
+        </span>
       </div>
     </section>
   );
