@@ -29,27 +29,29 @@ function formatCurrency(value) {
 
 /**
  * Cartão de herói com saldo principal
+ * Aplica identidade visual Mertilo: fundo #0B1120, destaque roxo #8B5CF6
  */
 export function HeroCard({ saldo }) {
   const isPositive = saldo >= 0;
 
   return (
-    <section className="hero-card">
-      <div>
-        <p className="eyebrow light">Seu patrimônio</p>
-        <h2>Saldo total</h2>
+    <section className="hero-card" style={{ background: 'var(--color-bg-secondary)', borderColor: 'var(--color-border)' }}>
+      <div style={{ padding: '1.5rem' }}>
+        <p className="eyebrow light" style={{ color: 'var(--color-text-secondary)' }}>Seu patrimônio</p>
+        <h2 style={{ color: 'var(--color-text-primary)', margin: '0.5rem 0' }}>Saldo total</h2>
       </div>
-      <div className="hero-content">
+      <div className="hero-content" style={{ borderTop: '1px solid var(--color-border)' }}>
         <div
           className={`hero-amount ${isPositive ? "positive" : "negative"}`}
+          style={{ color: isPositive ? 'var(--color-success)' : 'var(--color-danger)' }}
         >
           {formatCurrency(saldo)}
         </div>
-        <div className="hero-trend">
+        <div className="hero-trend" style={{ color: isPositive ? 'var(--color-success)' : 'var(--color-danger)' }}>
           {isPositive ? (
-            <TrendingUp size={20} color="var(--color-success)" />
+            <TrendingUp size={20} />
           ) : (
-            <TrendingDown size={20} color="var(--color-danger)" />
+            <TrendingDown size={20} />
           )}
         </div>
       </div>
@@ -97,20 +99,26 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
   ];
 
   return (
-    <section className="stats-grid">
+    <section className="stats-grid" style={{ background: 'var(--color-bg-secondary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
       {stats.map((stat) => (
         <article
           key={stat.label}
           className={`stat-card ${stat.tone || ''}`}
+          style={{
+            borderColor: 'var(--color-border)',
+            background: 'var(--color-bg-surface)',
+          }}
         >
-          <div className="stat-header">
-            <div className="stat-label">
-              <stat.Icon size={18} strokeWidth={2} />
+          <div className="stat-header" style={{ borderBottom: '1px solid var(--color-border)' }}>
+            <div className="stat-label" style={{ color: 'var(--color-text-primary)' }}>
+              <stat.Icon size={18} strokeWidth={2} style={{ color: 'var(--color-primary)' }} />
               <span>{stat.label}</span>
             </div>
           </div>
-          <strong className="stat-value">{formatCurrency(stat.value)}</strong>
-          <small>{stat.description}</small>
+          <strong className="stat-value" style={{ color: stat.tone === 'positive' ? 'var(--color-success)' : 'var(--color-danger)' }}>
+            {formatCurrency(stat.value)}
+          </strong>
+          <small style={{ color: 'var(--color-text-muted)' }}>{stat.description}</small>
         </article>
       ))}
     </section>

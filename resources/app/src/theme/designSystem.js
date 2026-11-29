@@ -10,7 +10,7 @@
 export const colors = {
   // Backgrounds
   background: {
-    primary: '#07111f',      // Fundo principal (--bg)
+    primary: '#0B1120',      // Fundo principal (--bg) - identidade Mertilo
     secondary: '#101d2d',    // Fundo secundário (--bg-soft)
     surface: 'rgba(15, 23, 42, 0.82)',      // Panels (--panel)
     surfaceStrong: 'rgba(14, 23, 37, 0.98)', // Panels elevados

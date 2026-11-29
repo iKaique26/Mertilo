@@ -7,7 +7,7 @@
   /* ========== COLORS ========== */
 
   /* Backgrounds */
-  --color-bg-primary: #07111f;
+  --color-bg-primary: #0B1120;
   --color-bg-secondary: #101d2d;
   --color-bg-surface: rgba(15, 23, 42, 0.82);
   --color-bg-surface-strong: rgba(14, 23, 37, 0.98);
@@ -26,7 +26,7 @@
   --color-info: #38bdf8;
 
   /* Primary */
-  --color-primary: #8b5cf6;
+  --color-primary: #8B5CF6;
   --color-primary-hover: #a78bfa;
   --color-primary-active: #7c3aed;
 
