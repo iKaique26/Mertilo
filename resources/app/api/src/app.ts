@@ -45,18 +45,27 @@ const swaggerDocument = YAML.load(join(__dirname, '..', 'swagger.yaml'));
 const app = express();
 // Render supplies one trusted proxy hop; local requests use socket IP directly.
 app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
-const allowedOrigins = new Set(['null', 'http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:5174', 'http://localhost:5174', 'http://127.0.0.1:5175', 'http://localhost:5175', 'http://127.0.0.1:5176', 'http://localhost:5176']);
-const configuredOrigins = [
-  process.env.FRONTEND_URL ?? '',
-  process.env.MERTILO_ALLOWED_ORIGIN ?? '',
-]
-  .flatMap((value) => value.split(','))
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-for (const origin of configuredOrigins) allowedOrigins.add(origin);
-for (const origin of ['https://www.mertiloo.com.br', 'https://mertiloo.com.br', 'https://mertiloo-api.onrender.com']) {
-  allowedOrigins.add(origin);
-}
+const allowedOrigins = new Set(['null']);
+ // Origins configured via environment variables (can include ports)
+ const configuredOrigins = [
+   process.env.FRONTEND_URL ?? '',
+   process.env.MERTILO_ALLOWED_ORIGIN ?? '',
+ ]
+   .flatMap((value) => value.split(','))
+   .map((origin) => origin.trim())
+   .filter(Boolean);
+ for (const origin of configuredOrigins) allowedOrigins.add(origin);
+ // Common development ports for portability - frontend may run on any port locally
+ // These are explicitly allowed without requiring VITE_PORT env var to be set.
+ // Production origins are added separately below.
+ const commonDevPorts = [3000, 3001, 5000, 5173, 5174, 5175, 8080, 8081, 30000];
+ for (const port of commonDevPorts) {
+   allowedOrigins.add(`http://127.0.0.1:${port}`);
+   allowedOrigins.add(`http://localhost:${port}`);
+ }
+ for (const origin of ['https://www.mertiloo.com.br', 'https://mertiloo.com.br', 'https://mertiloo-api.onrender.com']) {
+   allowedOrigins.add(origin);
+ }
 
 app.use(cors({
   origin(origin, callback) {

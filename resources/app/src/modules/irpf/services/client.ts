@@ -2,7 +2,12 @@
  * Cliente HTTP base para comunicação com API
  */
 
-const API_BASE_URL = (((import.meta as any).env?.VITE_API_URL as string | undefined) || 'http://127.0.0.1:5000/api').replace(/\/$/, '');
+const apiBase = (import.meta as any).env?.VITE_API_URL;
+const API_BASE_URL = apiBase 
+  ? apiBase.replace(/\/$/, '') 
+  : ((import.meta as any).env?.VITE_API_PORT 
+    ? `http://${(import.meta as any).env?.VITE_API_HOST || '127.0.0.1'}:${(import.meta as any).env?.VITE_API_PORT}/api`.replace(/\/$/, '') 
+    : 'http://127.0.0.1:5000/api'.replace(/\/$/, ''));
 
 interface RequestOptions extends RequestInit {
   query?: Record<string, string | number>;

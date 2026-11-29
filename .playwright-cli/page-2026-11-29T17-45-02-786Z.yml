@@ -1,0 +1,25 @@
+- main [ref=e3]:
+  - region "Entrar" [ref=e5]:
+    - generic [ref=e6]:
+      - paragraph [ref=e7]: Acesso à conta
+      - heading "Entrar" [level=2] [ref=e8]
+      - paragraph [ref=e9]: Acesse sua conta Mertilo
+    - form "login-form" [ref=e10]:
+      - generic [ref=e11]:
+        - generic [ref=e12]: E-mail
+        - textbox "E-mail" [ref=e14]:
+          - /placeholder: SeuEmail@exemplo.com
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - generic [ref=e17]: Senha
+          - link "Esqueci minha senha" [ref=e18] [cursor=pointer]:
+            - /url: "#/forgot-password"
+        - generic [ref=e19]:
+          - textbox "Senha" [ref=e20]:
+            - /placeholder: Sua senha
+          - button "Mostrar senha" [ref=e21] [cursor=pointer]
+      - button "Entrar na Mertilo" [ref=e25] [cursor=pointer]
+    - paragraph [ref=e26]:
+      - text: Ainda não usa Mertilo?
+      - link "Criar conta" [ref=e27] [cursor=pointer]:
+        - /url: "#/register"

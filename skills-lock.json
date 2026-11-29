@@ -21,6 +21,13 @@
       "skillPath": "skills/authorizing-api-requests/SKILL.md",
       "computedHash": "a80d02ac3535635134d94a7eb59cb016c0866d0b71b88914c8071aea6d54922e"
     },
+    "browser-validation": {
+      "source": "thekorsen/opencode-browser-skill",
+      "commit": "d3d0d0d6a7f79ea16a182a78525fa67c056182a7",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "03d797fce9085fbbd7fa14c16a7ee2b38b8e682e674e1222c082aaa484b0195a"
+    },
     "ci-security-scanning-with-strix": {
       "source": "usestrix/strix",
       "commit": "00912af5d179fda5e52961421f9061240a43676c",
@@ -47,6 +54,13 @@
       "sourceType": "github",
       "skillPath": "skills/fix-security-vulnerabilities-with-strix/SKILL.md",
       "computedHash": "7febe815c271b39c688d583efef9a4f9674eaed063264f7218c7c67aacbd7abe"
+    },
+    "floorplan": {
+      "source": "haydenschmitty/floorplan",
+      "commit": "94f81b463b7617e06d873ac71323ce71644c8399",
+      "sourceType": "github",
+      "skillPath": "skills/floorplan/SKILL.md",
+      "computedHash": "c4fc6be516c793ba7073cdbd4d5c399baf28b2f75e1eb01668cc3bea664b723e"
     },
     "high-end-visual-design": {
       "source": "Leonxlnx/taste-skill-classics",

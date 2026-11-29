@@ -17,7 +17,8 @@
   },
   "devDependencies": {
     "concurrently": "^8.2.0",
-    "electron-builder": "^24.9.1"
+    "electron-builder": "^24.9.1",
+    "playwright": "^1.65.1"
   },
   "dependencies": {
     "gh": "^2.8.9"

@@ -1,0 +1,47 @@
+- generic [ref=e2]:
+  - main [ref=e3]:
+    - generic [ref=e4]:
+      - region "Clareza para cada decisão." [ref=e28]:
+        - generic [ref=e29]: Mertilo
+        - generic [ref=e33]:
+          - paragraph [ref=e34]: PLATAFORMA DE FINANÇAS PESSOAIS
+          - heading "Clareza para cada decisão." [level=1] [ref=e35]
+          - paragraph [ref=e36]: Controle patrimonial, fluxo e planejamento integrados com segurança e precisão.
+        - generic [ref=e38]:
+          - generic [ref=e39]: Patrimônio Líquido
+          - generic [ref=e40]: R$ ••••••
+      - region "Entrar" [ref=e5]:
+        - generic [ref=e6]:
+          - paragraph [ref=e7]: Acesso à conta
+          - heading "Entrar" [level=2] [ref=e8]
+          - paragraph [ref=e9]: Acesse sua conta Mertilo
+        - form "login-form" [ref=e10]:
+          - generic [ref=e11]:
+            - generic [ref=e12]: E-mail
+            - textbox "E-mail" [invalid] [ref=e14]:
+              - /placeholder: SeuEmail@exemplo.com
+              - text: testing@example.com
+          - generic [ref=e15]:
+            - generic [ref=e16]:
+              - generic [ref=e17]: Senha
+              - link "Esqueci minha senha" [ref=e18] [cursor=pointer]:
+                - /url: "#/forgot-password"
+            - generic [ref=e19]:
+              - textbox "Senha" [invalid] [ref=e20]:
+                - /placeholder: Sua senha
+                - text: senha123
+              - button "Mostrar senha" [ref=e21] [cursor=pointer]
+          - alert [ref=e47]: "Erro na requisição: NetworkError when attempting to fetch resource."
+          - button "Entrar na Mertilo" [ref=e25] [cursor=pointer]
+        - paragraph [ref=e26]:
+          - text: Ainda não usa Mertilo?
+          - link "Criar conta" [ref=e27] [cursor=pointer]:
+            - /url: "#/register"
+  - region "Privacidade e Cookies" [ref=e48]:
+    - generic [ref=e49]:
+      - paragraph [ref=e55]: Utilizamos tecnologias de armazenamento para melhorar sua experiência e garantir a segurança. Algumas são essenciais para o funcionamento do Mertilo.
+      - generic [ref=e56]:
+        - button "Personalizar preferências de privacidade" [ref=e57] [cursor=pointer]:
+          - generic [ref=e63]: Personalizar
+        - button "Recusar opcionais" [ref=e64] [cursor=pointer]
+        - button "Aceitar todos" [ref=e65] [cursor=pointer]
