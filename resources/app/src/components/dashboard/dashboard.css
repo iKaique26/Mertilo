@@ -1,0 +1,188 @@
+/* ============================================================
+   DASHBOARD — Identidade Visual Própria do Mertilo
+   Arquivo dedicado exclusivamente ao Dashboard.
+   Não afeta componentes globais ou outras telas.
+   ============================================================ */
+
+/* --- 1. Variáveis do Dashboard --- */
+:root .dashboard {
+  /* Cores específicas do Dashboard — isoladas do design system global
+     para permitir evolução visual própria do componente.
+     Tokens globais (tokens.css) permanecem inalterados para outras telas. */
+
+  /* Fundo — direção mais sóbria e premium, inspirada em Slate/Chumbo */
+  --dashboard-bg-primary: #0F172A;
+  --dashboard-bg-secondary: #1E293B;
+  /* Surface mantém transparência para sobreposições */
+  --dashboard-bg-surface: rgba(15, 23, 42, 0.82);
+  /* Border usando texto-muted para sutileza */
+  --dashboard-border: rgba(148, 163, 184, 0.15);
+  /* Acento funcional: roxo da identidade Mertilo, usado com moderação */
+  --dashboard-border-focus: #8b5cf6;
+  --dashboard-text-primary: #f1f5f9;
+  --dashboard-text-secondary: #94a3b8;
+  --dashboard-text-muted: #64748b;
+  --dashboard-text-inverse: #0F172A;
+
+  /* Cores de estado — paleta própria, função informativa
+     - Verde esmeralda para entradas/saldo positivo
+     - Vermelho suave para saídas/saldo negativo
+     - Nunca use gradientes decorativos ou glows roxos */
+  --dashboard-success: #10b981;
+  --dashboard-danger: #ef4444;
+  --dashboard-warning: #f59e0b;
+  --dashboard-info: #3b82f6;
+
+  /* Acento funcional — preservar roxo da identidade Mertilo (#8B5CF6)
+     apenas em elementos de destaque ou interação específica,
+     nunca como cor de fundo geral ou elemento principal. */
+  --dashboard-accent: #8b5cf6;
+}
+
+/* --- 2. Layout Principal --- */
+.dashboard {
+  /* O container principal será estilizado via classes no index.jsx */
+}
+
+/* --- 3. Hero Section --- */
+.hero-card {
+  /* Identidade visual Mertilo preservada com refinamentos */
+  background: var(--dashboard-bg-primary);
+  border: 1px solid var(--dashboard-border);
+  border-radius: var(--radius-md);
+  padding: 2rem 1.5rem;
+
+  /* Hierarquia: saldo como protagonista */
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-card .eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+  color: var(--dashboard-text-secondary);
+  margin-bottom: 0.75rem;
+}
+
+.hero-card h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--dashboard-text-primary);
+  margin: 0.5rem 0 1rem 0;
+  line-height: 1.2;
+}
+
+/* --- 4. Indicadores Financeiros --- */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+  background: var(--dashboard-bg-secondary);
+  border: 1px solid var(--dashboard-border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+}
+
+/* Card de indicador individual */
+.stat-card {
+  background: var(--dashboard-bg-surface);
+  border: 1px solid var(--dashboard-border);
+  border-radius: var(--radius-sm);
+  padding: 1rem;
+  transition: border-color 0.2s ease;
+}
+
+.stat-card:hover {
+  border-color: var(--dashboard-border-focus);
+}
+
+.stat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+  font-size: 0.81rem;
+  font-weight: 500;
+  color: var(--dashboard-text-primary);
+}
+
+.stat-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--dashboard-text-secondary);
+  font-size: 0.75rem;
+}
+
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 0.25rem;
+  text-align: left;
+}
+
+.stat-description {
+  font-size: 0.68rem;
+  color: var(--dashboard-text-muted);
+  margin-top: 0.1rem;
+}
+
+/* Cores de estado */
+.stat-positive .stat-value {
+  color: var(--dashboard-success);
+}
+
+.stat-negative .stat-value {
+  color: var(--dashboard-danger);
+}
+
+/* Texto de "zero" ou "indisponível" */
+.stat-zero .stat-value {
+  color: var(--dashboard-text-muted);
+  font-style: italic;
+}
+
+/* --- 5. Responsividade --- */
+@media (max-width: 768px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .stat-card {
+    padding: 0.75rem;
+  }
+
+  .stat-value {
+    font-size: 1.25rem;
+  }
+}
+
+@media (min-width: 1920px) {
+  .stats-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+    padding: 1.5rem;
+  }
+
+  .stat-card {
+    padding: 1.25rem;
+  }
+
+  .stat-value {
+    font-size: 1.75rem;
+  }
+}
+
+/* --- 6. Acessibilidade --- */
+.stat-value:focus-visible {
+  outline: 2px solid var(--dashboard-border-focus);
+  outline-offset: 2px;
+}
+
+.stat-card:focus-visible {
+  outline: 2px solid var(--dashboard-border-focus);
+  outline-offset: 2px;
+}

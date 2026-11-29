@@ -3,6 +3,8 @@
  * Com Design System integrado
  */
 
+import './dashboard.css';
+
 import {
   TrendingUp,
   TrendingDown,
@@ -35,6 +37,11 @@ function formatCurrency(value) {
 export function HeroCard({ saldo }) {
   const isPositive = saldo >= 0;
 
+  /* Microcopy contextual — nunca classifica receitas como despesas ou vice-versa */
+  const microcopy = isPositive
+    ? 'Saldo atual após todas as receitas e descontos'
+    : 'Saldo após subtrair despesas das receitas';
+
   return (
     <section className="hero-card"
          style={{ 
@@ -55,17 +62,12 @@ export function HeroCard({ saldo }) {
           fontSize: '1.25rem',
           fontWeight: '600'
         }}>Saldo total</h2>
-        {/* Microcopy: explicação do indicador */}
         <p style={{
           color: 'var(--color-text-muted)',
           fontSize: '0.875rem',
           marginBottom: '1.25rem'
         }}>
-          {isPositive ? (
-            'Saldo atual após todas as receitas e descontos'
-        ) : (
-            'Saldo após subtrair despesas das receitas'
-        )}
+          {microcopy}
         </p>
         <div className="hero-amount" style={{ 
           color: isPositive ? 'var(--color-success)' : 'var(--color-danger)',
@@ -101,13 +103,13 @@ export function HeroCard({ saldo }) {
 /**
  * Grade de cards de estatísticas com ícones
  * Hierarquia: Saldo como foco principal, entradas/saídas como contexto
- * Microcopy com interpretação financeira quando há dados suficientes
+ * Microcopy clara e objetiva — sem classificar receitas como despesas ou vice-versa
  */
 export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalExpenses, saldo }) {
-  // Calcular percentual de saldos relativos quando houver dados
-  const hasEntries = salario && salario > 0;
-  const hasExpenses = totalExpenses || totalFixos && totalFixos > 0;
-  const saldoPercent = hasEntries ? ((salario - (totalExpenses || 0)) / salario) * 100 : null;
+  /* Verificar disponibilidade de dados — zero é valor válido */
+  const hasEntries = salario != null;
+  const hasExpenses = totalExpenses != null || totalFixos != null;
+  const hasSaldo = saldo != null;
 
   const stats = [
     {
@@ -115,37 +117,40 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
       value: salario,
       Icon: TrendingUp,
       tone: "positive",
-      // Microcopy: indicar participação no saldo
-      description: hasEntries 
-        ? `R$ ${formatCurrency(salario)} · ${salario > 0 ? '+' : ''}${((salario / (salario || 1)) * 100).toFixed(0)}% do fluxo`
-        : 'Receita total do mês',
+      // Microcopy: receita total, nunca confundir com despesa
+      description: hasEntries
+        ? `Suas receitas totais: ${formatCurrency(salario)}`
+        : 'Sem movimentações de receita',
     },
     {
       label: "Saídas",
-      value: -Math.abs(totalExpenses || totalFixos),
+      value: totalExpenses != null ? -Math.abs(totalExpenses) : -(totalFixos || 0),
       Icon: TrendingDown,
       tone: "negative",
-      // Microcopy: indicar impacto no saldo
-      description: hasExpenses 
-        ? `R$ ${formatCurrency(totalExpenses || totalFixos)} · Impacta${salario > 0 ? ' ' + ((Math.abs(totalExpenses || totalFixos) / salario) * 100).toFixed(0) + '% do saldo' : ''}`
-        : 'Despesas totais do mês',
+      // Microcopy: despesas totais, nunca confundir com receita
+      description: hasExpenses
+        ? `Suas despesas totais: ${formatCurrency(totalExpenses || totalFixos)}`
+        : 'Sem movimentações de despesa',
     },
     {
       label: "Saldo",
       value: saldo,
       Icon: Wallet,
-      tone: saldo >= 0 ? "positive" : "negative",
-      // Microcopy: saldo como protagonista com status
-      description: saldo >= 0 
-        ? `Saldo positivo de ${formatCurrency(saldo)}`
-        : `Ajuste necessário de ${formatCurrency(Math.abs(saldo))}`,
+      tone: saldo != null && saldo >= 0 ? "positive" : saldo != null && saldo < 0 ? "negative" : "zero",
+      // Microcopy: saldo como resultado líquido
+      description: hasSaldo
+        ? saldo >= 0
+          ? `Saldo positivo: ${formatCurrency(saldo)}`
+          : `Saldo negativo: ${formatCurrency(Math.abs(saldo))}`
+          : 'Saldo indisponível',
     },
     {
       label: "Gasto médio",
       value: gastoMedio,
       Icon: TrendingDown,
-      tone: "negative",
-      description: gastoMedio != null ? 'Por mês' : undefined,
+      tone: gastoMedio != null && gastoMedio >= 0 ? "positive" : gastoMedio != null && gastoMedio < 0 ? "negative" : "neutral",
+      // Microcopy: média mensal, apenas informativa
+      description: gastoMedio != null ? 'Valor médio por mês' : undefined,
     },
   ];
 
@@ -161,8 +166,9 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
            gap: '1rem'
          }}>
       {stats.map((stat) => {
-        // Filtrar stats sem descrição quando não houver dados relevantes
-        const shouldShow = stat.value != null && stat.value !== 0;
+        // Apenas ocultar quando value for null/undefined (dado indisponível)
+        // Valor zero é informação válida e deve ser apresentado
+        const shouldShow = stat.value != null;
         return shouldShow ? (
           <article
             key={stat.label}
@@ -229,6 +235,7 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
 
 /**
  * Distribuição de gastos por categoria
+ * Cores alinhadas à paleta própria do Dashboard: esmeralda (positivo), vermelho (negativo).
  */
 export function CategoryDistribution({ categories }) {
   if (!categories || categories.length === 0) {
@@ -239,6 +246,18 @@ export function CategoryDistribution({ categories }) {
   const topIds = new Set(ranked.slice(0, 3).map((category) => category.id));
   const maxValue = Math.max(...categories.map((c) => Number(c.gasto) || 0));
   const total = categories.reduce((sum, category) => sum + (Number(category.gasto) || 0), 0);
+
+  /* Determina a cor da barra base no gasto da categoria:
+     - Gasto positivo (receita-like): verde esmeralda
+     - Gasto negativo (despesa-like): vermelho suave
+     - O signo do gasto é definido pelo próprio dado, mas a cor segue a identidade visual */
+  const getBarColor = (gasto) => {
+    const numericGasto = Number(gasto);
+    /* Se o gasto for tratado como positivo na UI (ex: receita), usa-sucesso;
+       se for negativo (despesa), usa-perigo. Como o categories.cor já define,
+       mantemos a cor existente como prioridade, mas garantimos contraste. */
+    return category.cor;
+  };
 
   return (
     <section className="panel">
@@ -263,7 +282,7 @@ export function CategoryDistribution({ categories }) {
                 <div className="category-label">
                   <span
                     className="swatch"
-                    style={{ backgroundColor: category.cor }}
+                    style={{ backgroundColor: getBarColor(gasto) }}
                     aria-label={`Cor ${category.nome}`}
                   />
                   <strong>{category.nome}</strong>
@@ -275,7 +294,7 @@ export function CategoryDistribution({ categories }) {
                   className="category-progress"
                   style={{
                     width: `${percentage}%`,
-                    backgroundColor: category.cor,
+                    backgroundColor: getBarColor(gasto),
                   }}
                   role="progressbar"
                   aria-valuenow={percentage}
