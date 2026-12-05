@@ -1,0 +1,36 @@
+/* Transações: filtros e linhas de lançamento.
+   Usa apenas variáveis já existentes em theme/tokens.css (sem alterar o tema global). */
+.tx-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+.tx-search { position: relative; flex: 1 1 240px; min-width: 0; }
+.tx-filter { display: flex; align-items: center; gap: 0.5rem; color: var(--color-text-secondary); }
+.tx-filter .input { min-width: 150px; }
+.tx-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(148, 163, 184, 0.04);
+}
+.tx-main { min-width: 0; flex: 1 1 auto; }
+.tx-description { display: block; overflow-wrap: anywhere; }
+.tx-meta { display: block; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.tx-side { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.tx-amount { white-space: nowrap; }
+.tx-amount.positive { color: var(--color-success); }
+.tx-amount.negative { color: var(--color-danger); }
+.tx-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+@media (max-width: 640px) {
+  .tx-filter { flex: 1 1 100%; justify-content: space-between; }
+  .tx-filter .input { flex: 1; min-width: 0; }
+  .tx-row { flex-direction: column; align-items: stretch; }
+  .tx-side { flex-wrap: wrap; justify-content: space-between; }
+}

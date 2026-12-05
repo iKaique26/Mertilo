@@ -72,10 +72,12 @@ export function HeroCard({ saldo }) {
  * Microcopy clara e objetiva — sem classificar receitas como despesas ou vice-versa
  */
 export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalExpenses, saldo }) {
-  /* Verificar disponibilidade de dados — zero é valor válido */
-  const hasEntries = salario != null;
-  const hasExpenses = totalExpenses != null || totalFixos != null;
-  const hasSaldo = saldo != null;
+  /* Verificar disponibilidade de dados — zero é valor válido; apenas null/undefined são "sem dado".
+     O valor numérico original é preservado (nenhuma conversão para string). */
+  const isPresent = (value) => value !== null && value !== undefined;
+  const hasEntries = isPresent(salario);
+  const hasExpenses = isPresent(totalExpenses) || isPresent(totalFixos);
+  const hasSaldo = isPresent(saldo);
 
   const stats = [
     {
@@ -90,7 +92,7 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
     },
     {
       label: "Saídas",
-      value: totalExpenses != null ? -Math.abs(totalExpenses) : -(totalFixos || 0),
+      value: isPresent(totalExpenses) ? -Math.abs(totalExpenses) : -(totalFixos || 0),
       Icon: TrendingDown,
       tone: "negative",
       // Microcopy: despesas totais, nunca confundir com receita
@@ -102,7 +104,7 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
       label: "Saldo",
       value: saldo,
       Icon: Wallet,
-      tone: saldo != null && saldo >= 0 ? "positive" : saldo != null && saldo < 0 ? "negative" : "zero",
+      tone: hasSaldo && saldo >= 0 ? "positive" : hasSaldo && saldo < 0 ? "negative" : "zero",
       // Microcopy: saldo como resultado líquido
       description: hasSaldo
         ? saldo >= 0
@@ -114,9 +116,9 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
       label: "Gasto médio",
       value: gastoMedio,
       Icon: TrendingDown,
-      tone: gastoMedio != null && gastoMedio >= 0 ? "positive" : gastoMedio != null && gastoMedio < 0 ? "negative" : "neutral",
+      tone: isPresent(gastoMedio) && gastoMedio >= 0 ? "positive" : isPresent(gastoMedio) && gastoMedio < 0 ? "negative" : "neutral",
       // Microcopy: média mensal, apenas informativa
-      description: gastoMedio != null ? 'Valor médio por mês' : undefined,
+      description: isPresent(gastoMedio) ? 'Valor médio por mês' : undefined,
     },
   ];
 
@@ -133,7 +135,7 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
       {stats.map((stat) => {
         // Apenas ocultar quando value for null/undefined (dado indisponível)
         // Valor zero é informação válida e deve ser apresentado
-        const shouldShow = stat.value != null;
+        const shouldShow = isPresent(stat.value);
         return shouldShow ? (
           <article
             key={stat.label}
@@ -320,6 +322,11 @@ export function AccountsPanel({ accounts }) {
 // HISTORY PANEL
 // ============================================================
 
+const formatMonth = (mes) => {
+  const match = /^(\d{4})-(\d{2})/.exec(String(mes ?? ''));
+  return match ? `${match[2]}/${match[1]}` : 'Período indefinido';
+};
+
 /**
  * Painel de histórico de transações
  */
@@ -342,24 +349,30 @@ export function HistoryPanel({ history }) {
       </div>
 
       <div className="history-list">
-        {history.slice(0, 5).map((entry) => (
-          <div key={entry.id} className="history-row">
-            <div>
-              <strong>{entry.categoria}</strong>
-              <small>
-                {new Date(entry.data).toLocaleDateString("pt-BR")}
-              </small>
+        {history.slice(0, 5).map((entry, index) => {
+          // O histórico real (MonthlyHistory) traz `mes`, `criadoEm` e `saldoDisponivel`;
+          // `categoria`, `data` e `valor` continuam aceitos para entradas no formato antigo.
+          const title = entry.categoria ?? formatMonth(entry.mes);
+          const rawDate = entry.data ?? entry.criadoEm;
+          const parsedDate = rawDate ? new Date(rawDate) : null;
+          const amount = Number(entry.valor ?? entry.saldoDisponivel ?? 0);
+          return (
+            <div key={entry.id ?? entry.mes ?? `${entry.criadoEm ?? 'sem-data'}-${index}`} className="history-row">
+              <div>
+                <strong>{title}</strong>
+                {parsedDate && !Number.isNaN(parsedDate.getTime()) && (
+                  <small>{parsedDate.toLocaleDateString("pt-BR")}</small>
+                )}
+              </div>
+              <div className="history-metrics">
+                <strong className={amount > 0 ? "positive" : "negative"}>
+                  {amount > 0 ? "+" : ""}
+                  {formatCurrency(amount)}
+                </strong>
+              </div>
             </div>
-            <div className="history-metrics">
-              <strong
-                className={entry.valor > 0 ? "positive" : "negative"}
-              >
-                {entry.valor > 0 ? "+" : ""}
-                {formatCurrency(entry.valor)}
-              </strong>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

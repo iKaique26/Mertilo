@@ -23,18 +23,34 @@ import { salaryService } from './services/salary.service.js';
 import { vehicleExpenseService } from './services/vehicle-expense.service.js';
 import { emailService } from './services/email.service.js';
 import { readUserData } from './data/store.js';
-function buildFinancialSummary(data: any, contas: any[], salario: number) {
+const normalizeCategoryName = (name: unknown) => String(name ?? '').trim().toLowerCase();
+
+function buildFinancialSummary(data: any, contas: any[], salario: number, realCategories: any[] = []) {
   const transactions = Array.isArray(data.importedTransactions) ? data.importedTransactions : [];
   const importedIncome = transactions.filter((item: any) => item.type === 'entrada').reduce((sum: number, item: any) => sum + (Number(item.value) || 0), 0);
   const importedExpenses = transactions.filter((item: any) => item.type === 'saída').reduce((sum: number, item: any) => sum + Math.abs(Number(item.value) || 0), 0);
   const accountBalance = contas.reduce((sum: number, item: any) => sum + (Number(item.valor) || 0), 0);
-  const byCategory = new Map<string, number>();
+  // Gasto por categoria: somente despesas ('saída'); receitas e transferências não entram.
+  // A chave é o nome normalizado, para que "Moradia" e "moradia " somem na mesma categoria.
+  const byCategory = new Map<string, { nome: string; gasto: number }>();
   for (const item of transactions) {
     if (item.type !== 'saída') continue;
-    const name = item.category || 'Não categorizado';
-    byCategory.set(name, (byCategory.get(name) || 0) + Math.abs(Number(item.value) || 0));
+    const nome = String(item.category || '').trim() || 'Não categorizado';
+    const key = normalizeCategoryName(nome);
+    const current = byCategory.get(key) || { nome, gasto: 0 };
+    current.gasto += Math.abs(Number(item.value) || 0);
+    byCategory.set(key, current);
   }
-  const categories = Array.from(byCategory, ([nome, gasto], index) => ({ id: `imported-${index}-${nome}`, nome, cor: '#6366F1', percentual: 0, gasto }));
+  // Quando existe uma categoria real do usuário com o mesmo nome, o gasto é associado a ela
+  // (id, cor e percentual preservados); só categorias sem correspondente continuam sintéticas.
+  const realByName = new Map<string, any>(realCategories.map((category: any) => [normalizeCategoryName(category.nome), category]));
+  const categories = Array.from(byCategory.entries()).map(([key, { nome, gasto }], index) => {
+    const rounded = Number(gasto.toFixed(2));
+    const real = realByName.get(key);
+    return real
+      ? { ...real, gasto: rounded }
+      : { id: `imported-${index}-${nome}`, nome, cor: '#6366F1', percentual: 0, gasto: rounded };
+  });
   const recentActivity = [...transactions.map((item: any) => ({ id: item.id, type: 'transaction', date: item.date || item.importedAt, description: item.description, value: item.value, category: item.category })), ...((data.importHistory || []).filter((item: any) => item.compensationStatus !== 'incomplete').map((item: any) => ({ id: item.id, type: 'import', date: item.importedAt, description: item.fileName, value: item.summary?.imported || 0 })))]
     .sort((a: any, b: any) => String(b.date).localeCompare(String(a.date))).slice(0, 10);
   return { summary: { saldoTotal: accountBalance + importedIncome - importedExpenses, receitaTotal: salario + importedIncome, despesasImportadas: importedExpenses, gastosPorCategoria: categories, atividadeRecente: recentActivity } };
@@ -108,12 +124,27 @@ app.get('/api/financas', requireAuth, async (req, res, next) => {
     ]);
     const importHistory = data.importHistory.filter((entry: any) => entry?.userId === userId);
     const importedTransactions = data.importedTransactions.filter((entry: any) => entry?.userId === userId);
-    const summary = buildFinancialSummary({ ...data, importHistory, importedTransactions }, contas, salario);
+    const summary = buildFinancialSummary({ ...data, importHistory, importedTransactions }, contas, salario, categorias);
+    const gastos: any[] = summary.summary.gastosPorCategoria;
+    const gastoById = new Map<string, number>(gastos.map((category: any) => [String(category.id), category.gasto]));
+    const realIds = new Set(categorias.map((category: any) => String(category.id)));
+    // Categorias reais sempre carregam `gasto` (0 sem despesas); sintéticas só para nomes sem categoria real.
+    const categoriasComGasto = [
+      ...categorias.map((category: any) => ({ ...category, gasto: gastoById.get(String(category.id)) ?? 0 })),
+      ...gastos.filter((category: any) => !realIds.has(String(category.id))),
+    ];
+    // O histórico mensal gerado pelas importações é gravado no armazenamento JSON do usuário
+    // (rebuildImportedMonthHistory); aqui ele é somado ao histórico do SQLite, sem duplicar ids.
+    const knownHistoryIds = new Set(historico.map((entry: any) => String(entry.id)));
+    const importedMonthHistory = data.historico
+      .filter((entry: any) => entry?.userId === userId && typeof entry?.mes === 'string' && !knownHistoryIds.has(String(entry.id)))
+      .map(({ userId: _owner, ...entry }: any) => entry);
+    const mergedHistory = [...historico, ...importedMonthHistory].sort((a: any, b: any) => String(b.mes).localeCompare(String(a.mes)));
     res.json({
       salario,
       contas,
-      categorias: [...categorias, ...summary.summary.gastosPorCategoria],
-      historico,
+      categorias: categoriasComGasto,
+      historico: mergedHistory,
       vexpenses,
       importHistory,
       importedTransactions,

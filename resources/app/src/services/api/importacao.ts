@@ -21,6 +21,13 @@ export const financialImportService = {
     });
   },
 
+  async updateImportedTransaction(transactionId: string, changes: { category?: string; description?: string }) {
+    return apiCall(`/financas/importacao/transaction/${encodeURIComponent(transactionId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(changes),
+    });
+  },
+
   async deleteImportedTransaction(transactionId: string) {
     return apiCall(`/financas/importacao/transaction/${encodeURIComponent(transactionId)}`, {
       method: 'DELETE',

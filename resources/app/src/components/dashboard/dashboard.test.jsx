@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { CategoryDistribution } from './index.jsx';
+import { CategoryDistribution, HistoryPanel, StatsGrid } from './index.jsx';
 import { Dashboard } from '../../pages/Dashboard';
 import { FinancialContext } from '../../context/FinancialContext';
 import { PrivacyProvider } from '../../context/PrivacyContext';
@@ -161,5 +161,122 @@ describe('Dashboard (integração com CategoryDistribution e wrapper .dashboard)
     expect(wrapper).not.toBeNull();
     expect(wrapper.querySelector('.hero-card')).not.toBeNull();
     expect(wrapper.querySelectorAll('.stat-card').length).toBeGreaterThan(0);
+  });
+});
+
+describe('StatsGrid (disponibilidade de dados: zero é valor válido)', () => {
+  const stats = (props) => render(<StatsGrid {...props} />).container.querySelectorAll('.stat-card');
+
+  test('zero em todos os indicadores mostra os 4 cards (não confunde 0 com ausência)', () => {
+    const cards = stats({ salario: 0, totalExpenses: 0, saldo: 0, gastoMedio: 0 });
+    expect(cards).toHaveLength(4);
+  });
+
+  test('null/undefined ocultam apenas o indicador sem dado', () => {
+    const cards = stats({ salario: 5000, totalExpenses: 100, saldo: null, gastoMedio: undefined });
+    expect(cards).toHaveLength(2);
+  });
+
+  test('saldo negativo e positivo recebem o tom correspondente', () => {
+    const negative = render(<StatsGrid salario={0} totalExpenses={10} saldo={-50} gastoMedio={0} />).container;
+    expect(negative.querySelectorAll('.stat-card.negative').length).toBeGreaterThan(0);
+    expect(within(negative).getByText('Saldo negativo: R$ 50,00')).toBeInTheDocument();
+    const positive = render(<StatsGrid salario={0} totalExpenses={10} saldo={50} gastoMedio={0} />).container;
+    expect(within(positive).getByText('Saldo positivo: R$ 50,00')).toBeInTheDocument();
+  });
+});
+
+describe('HistoryPanel (chaves estáveis e campos do histórico mensal real)', () => {
+  test('entradas sem id (histórico mensal) não geram aviso de key e usam mes/saldoDisponivel', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { container } = render(<HistoryPanel history={[
+      { mes: '2026-12', saldoDisponivel: 8026.6, criadoEm: '2026-12-05T10:00:00.000Z' },
+      { mes: '2026-11', saldoDisponivel: -120, criadoEm: '2026-12-05T10:00:00.000Z' },
+    ]} />);
+
+    expect(errorSpy.mock.calls.flat().join(' ')).not.toMatch(/unique "key"/);
+    expect(container.textContent).toContain('12/2026');
+    expect(container.textContent).not.toMatch(/Invalid Date|undefined|NaN/);
+    expect(container.querySelectorAll('.history-row')).toHaveLength(2);
+    errorSpy.mockRestore();
+  });
+
+  test('entradas no formato antigo (id/categoria/data/valor) continuam renderizando', () => {
+    const { container } = render(<HistoryPanel history={[
+      { id: 'h1', categoria: 'Mercado', data: '2026-01-10T12:00:00.000Z', valor: -90 },
+    ]} />);
+    expect(within(container).getByText('Mercado')).toBeInTheDocument();
+    expect(container.textContent).toContain('R$');
+  });
+});
+
+describe('Dashboard: destaque da maior despesa', () => {
+  const stateWith = (categories) => ({
+    salario: 10000,
+    accounts: [],
+    history: [],
+    vehicleExpenses: [],
+    importHistory: [],
+    importedTransactions: [],
+    loading: false,
+    error: null,
+    selectedCategory: null,
+    categories,
+  });
+  const renderWith = (categories) => render(
+    <PrivacyProvider>
+      <FinancialContext.Provider value={{ state: stateWith(categories), dispatch: vi.fn() }}>
+        <Dashboard />
+      </FinancialContext.Provider>
+    </PrivacyProvider>
+  );
+
+  test('nome, valor e percentual ficam em elementos separados (sem texto colado)', () => {
+    const { container } = renderWith([{ id: 'c1', nome: 'Moradia', cor: '#8B5CF6', gasto: 1500 }]);
+    const box = container.querySelector('.expense-highlight');
+    expect(box).not.toBeNull();
+    expect(box.querySelector('.expense-highlight__title').textContent).toBe('Sua maior despesa no mês foi com Moradia');
+    expect(box.querySelector('.expense-highlight__value').textContent).toMatch(/1\.500,00/);
+    expect(box.querySelector('.expense-highlight__share').textContent).toBe('15.0% da sua renda');
+    expect(box.textContent).not.toMatch(/\d,\d{2}\d/);
+  });
+
+  test('sem gasto registrado não exibe a maior despesa', () => {
+    const { container } = renderWith([{ id: 'c1', nome: 'Moradia', cor: '#8B5CF6', gasto: 0 }]);
+    expect(container.querySelector('.expense-highlight')).toBeNull();
+  });
+});
+
+describe('Dashboard: card Saídas considera despesas importadas', () => {
+  const renderWithSummary = (summary, accounts = []) => render(
+    <PrivacyProvider>
+      <FinancialContext.Provider value={{ state: {
+        salario: 0, accounts, history: [], vehicleExpenses: [], importHistory: [], importedTransactions: [],
+        loading: false, error: null, selectedCategory: null, categories: [], summary,
+      }, dispatch: vi.fn() }}>
+        <Dashboard />
+      </FinancialContext.Provider>
+    </PrivacyProvider>
+  );
+  const saidas = (container) => [...container.querySelectorAll('.stat-card')]
+    .find((c) => c.querySelector('.stat-label').textContent.trim() === 'Saídas')
+    .querySelector('.stat-value').textContent;
+
+  test('sem contas, as despesas importadas aparecem em Saídas (saldo negativo coerente)', () => {
+    const { container } = renderWithSummary({ receitaTotal: 300, saldoTotal: -600, despesasImportadas: 900 });
+    expect(saidas(container)).toMatch(/900,00/);
+  });
+
+  test('contas cadastradas continuam somando em Saídas junto com as despesas importadas', () => {
+    const { container } = renderWithSummary(
+      { receitaTotal: 0, saldoTotal: 0, despesasImportadas: 900 },
+      [{ id: 'a1', nome: 'Internet', valor: 100, categoria: 'Moradia', isFixed: true }]
+    );
+    expect(saidas(container)).toMatch(/1\.000,00/);
+  });
+
+  test('summary.despesaTotal, quando enviado, tem prioridade', () => {
+    const { container } = renderWithSummary({ receitaTotal: 0, saldoTotal: 0, despesaTotal: 250, despesasImportadas: 900 });
+    expect(saidas(container)).toMatch(/250,00/);
   });
 });

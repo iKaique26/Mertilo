@@ -300,3 +300,22 @@
   outline: 2px solid var(--dashboard-border-focus);
   outline-offset: 2px;
 }
+/* --- Destaque da maior despesa (nome, valor e percentual em elementos separados) --- */
+.expense-highlight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin: 1.5rem 0;
+}
+.expense-highlight__title { margin: 0; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.expense-highlight__figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+.expense-highlight__value { font-size: 1.05rem; white-space: nowrap; }
+.expense-highlight__share { color: var(--color-text-secondary); font-size: 0.85rem; }

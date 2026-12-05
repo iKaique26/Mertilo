@@ -243,8 +243,15 @@ export function Dashboard() {
   );
   // Saldo: prioriza summary.saldoTotal; senão calcula (salario - totalFixos)
   const saldo = Number(summary.saldoTotal ?? (salario - totalFixos));
-  // Total de despesas: prioriza summary.despesaTotal, depois summary.totalDespesas, senão totalFixos
-  const totalExpenses = Number(summary.despesaTotal ?? summary.totalDespesas ?? totalFixos) || 0;
+  // Total de despesas: prioriza summary.despesaTotal, depois summary.totalDespesas; senão contas
+  // cadastradas + despesas vindas de importação (summary.despesasImportadas, único campo de
+  // despesa que o backend envia hoje — sem ele o card "Saídas" ignorava os extratos importados).
+  const totalExpenses =
+    Number(
+      summary.despesaTotal ??
+        summary.totalDespesas ??
+        totalFixos + (Number(summary.despesasImportadas) || 0)
+    ) || 0;
   // Gera recomendações de economia a partir dos dados
   const recommendations = buildSavingsRecommendations({
     salario,
@@ -306,8 +313,20 @@ export function Dashboard() {
           retornar o JSX. Só renderiza quando há categorias. */}
       {categorias.length > 0 && (() => {
         const maior = [...categorias].sort((a, b) => Number(b.gasto) - Number(a.gasto))[0];
+        // Sem gasto registrado não há "maior despesa" a destacar.
+        if (!(Number(maior?.gasto) > 0)) return null;
         const share = salario > 0 ? (Number(maior?.gasto || 0) / salario) * 100 : 0;
-        return <div className="expense-highlight"><strong>Sua maior despesa no mês foi com {maior?.nome}: {formatCurrency(maior?.gasto)}</strong><span>{share.toFixed(1)}% da sua renda</span></div>;
+        // Nome, valor e percentual em elementos próprios: evita que os textos fiquem
+        // colados (ex.: "R$ 1.500,0017.6%") para leitores de tela e ao copiar o texto.
+        return (
+          <div className="expense-highlight">
+            <strong className="expense-highlight__title">Sua maior despesa no mês foi com {maior?.nome}</strong>{' '}
+            <div className="expense-highlight__figures">
+              <strong className="expense-highlight__value">{formatCurrency(maior?.gasto)}</strong>{' '}
+              <span className="expense-highlight__share">{share.toFixed(1)}% da sua renda</span>
+            </div>
+          </div>
+        );
       })()}
 
       {/* Seção de gráficos e categorias (grid de 2 colunas) */}

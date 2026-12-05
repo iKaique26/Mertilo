@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.middleware.js';
-import { confirmCsvImport, deleteImportedTransaction, parseCsvPreview, undoCsvImport } from '../services/csv-import.service.js';
+import { confirmCsvImport, deleteImportedTransaction, parseCsvPreview, undoCsvImport, updateImportedTransaction } from '../services/csv-import.service.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -63,6 +63,42 @@ router.delete('/:id', (req, res) => {
     return res.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Erro ao desfazer importação.';
+    return res.status(400).json({ error: message });
+  }
+});
+
+router.patch('/transaction/:transactionId', (req, res) => {
+  try {
+    const authUserId = (req as any).user?.id;
+    if (!authUserId) {
+      return res.status(401).json({ error: 'Contexto de usuário obrigatório.' });
+    }
+
+    const { category, description } = req.body || {};
+    const changes: { category?: string; description?: string } = {};
+    if (category !== undefined) {
+      if (typeof category !== 'string' || !category.trim() || category.trim().length > 80) {
+        return res.status(400).json({ error: 'Categoria inválida: informe de 1 a 80 caracteres.' });
+      }
+      changes.category = category;
+    }
+    if (description !== undefined) {
+      if (typeof description !== 'string' || !description.trim() || description.trim().length > 200) {
+        return res.status(400).json({ error: 'Descrição inválida: informe de 1 a 200 caracteres.' });
+      }
+      changes.description = description;
+    }
+    if (changes.category === undefined && changes.description === undefined) {
+      return res.status(400).json({ error: 'Informe categoria ou descrição para atualizar.' });
+    }
+
+    const result = updateImportedTransaction(authUserId, req.params.transactionId, changes);
+    if (!result.ok) {
+      return res.status(404).json({ error: result.reason || 'Transação não encontrada.' });
+    }
+    return res.json(result);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Erro ao atualizar transação.';
     return res.status(400).json({ error: message });
   }
 });

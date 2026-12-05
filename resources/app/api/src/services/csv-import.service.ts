@@ -945,6 +945,53 @@ export function deleteImportedTransaction(userId: string | undefined, transactio
   return res;
 }
 
+export interface ImportedTransactionChanges {
+  category?: string;
+  description?: string;
+}
+
+/**
+ * Edita campos descritivos (categoria e descrição) de uma transação importada do próprio usuário.
+ * Valor, data, tipo e hash de duplicidade não mudam, portanto saldo, histórico mensal e
+ * deduplicação continuam consistentes; o gasto por categoria é recalculado na leitura.
+ */
+export function updateImportedTransaction(
+  userId: string | undefined,
+  transactionId: string,
+  changes: ImportedTransactionChanges
+): { ok: boolean; updated: boolean; transaction?: any; reason?: string } {
+  const ownerId = requireUserId(userId);
+  const category = typeof changes.category === 'string' ? changes.category.trim() : undefined;
+  const description = typeof changes.description === 'string' ? changes.description.trim() : undefined;
+
+  return updateUserData<{ ok: boolean; updated: boolean; transaction?: any; reason?: string }>(ownerId, (data) => {
+    const current = Array.isArray(data.importedTransactions) ? data.importedTransactions : [];
+    const index = current.findIndex((record: any) => record.id === transactionId && record.userId === ownerId);
+    if (index === -1) {
+      return { data, result: { ok: false, updated: false, reason: 'Transação não encontrada' } };
+    }
+
+    const previous = current[index] as any;
+    const categoryChanged = category !== undefined && category !== previous.category;
+    const patch: Record<string, unknown> = {};
+    if (category !== undefined) patch.category = category;
+    if (categoryChanged) patch.subcategory = 'Manual';
+    if (description !== undefined) patch.description = description;
+    const updated = { ...previous, ...patch };
+
+    data.importedTransactions = current.map((record: any, position: number) => (position === index ? updated : record));
+    data.importHistory = (Array.isArray(data.importHistory) ? data.importHistory : []).map((batch: any) => ({
+      ...batch,
+      transactions: Array.isArray(batch.transactions)
+        ? batch.transactions.map((record: any) => (record.id === transactionId && record.userId === ownerId ? { ...record, ...patch } : record))
+        : batch.transactions,
+    }));
+    if (categoryChanged) ensureCategory(data, category as string, ownerId);
+
+    return { data, result: { ok: true, updated: true, transaction: updated } };
+  });
+}
+
 export function getPendingImportCompensations(userId: string | undefined): ImportCompensationRecord[] {
   const ownerId = requireUserId(userId);
   const data = readUserData(ownerId);

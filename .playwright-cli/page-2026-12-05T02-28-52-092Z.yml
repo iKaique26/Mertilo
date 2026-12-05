@@ -1,0 +1,8 @@
+- region "Privacidade e Cookies" [ref=e48]:
+  - generic [ref=e49]:
+    - paragraph [ref=e55]: Utilizamos tecnologias de armazenamento para melhorar sua experiência e garantir a segurança. Algumas são essenciais para o funcionamento do Mertilo.
+    - generic [ref=e56]:
+      - button "Personalizar preferências de privacidade" [ref=e57] [cursor=pointer]:
+        - generic [ref=e63]: Personalizar
+      - button "Recusar opcionais" [ref=e64] [cursor=pointer]
+      - button "Aceitar todos" [ref=e65] [cursor=pointer]

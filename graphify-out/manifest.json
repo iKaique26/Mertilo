@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "resources/app/api/src/app.ts": {
-    "mtime": 1795976788.734089,
-    "seen": 1795981850.4502761,
-    "ast_hash": "5cc53d0dc3ec05e1e0534c2df253a169",
+    "mtime": 1796439229.2522137,
+    "seen": 1796440209.4093494,
+    "ast_hash": "04b6e18a0580765cfb89f5b98ce81bbb",
     "semantic_hash": ""
   },
   "resources/app/api/src/controllers/account.controller.ts": {
@@ -570,14 +570,14 @@
     "semantic_hash": ""
   },
   "resources/app/src/components/dashboard/index.jsx": {
-    "mtime": 1796436892.2180302,
-    "seen": 1796437262.6100829,
-    "ast_hash": "0fd1611948c8c6c6e28c02e707bffec1",
+    "mtime": 1796439366.6694458,
+    "seen": 1796440209.418856,
+    "ast_hash": "cc40a8a0d53cc62231dd135cf3a26468",
     "semantic_hash": ""
   },
   "resources/app/src/components/layout/Header.jsx": {
-    "mtime": 1796436854.9122016,
-    "seen": 1796437262.6100857,
+    "mtime": 1796437379.4480247,
+    "seen": 1796440209.4188583,
     "ast_hash": "a7cb650b29167b1823df050ce5e81ce8",
     "semantic_hash": ""
   },
@@ -666,15 +666,15 @@
     "semantic_hash": ""
   },
   "resources/app/src/pages/Dashboard/index.jsx": {
-    "mtime": 1796436732.6152463,
-    "seen": 1796437262.6129808,
-    "ast_hash": "235eb6281d431f9d6f1689d54e85f006",
+    "mtime": 1796439996.991822,
+    "seen": 1796440209.4221342,
+    "ast_hash": "74b0e3022b3bbba433656a6ad61cd150",
     "semantic_hash": ""
   },
   "resources/app/src/pages/Transactions/index.jsx": {
-    "mtime": 1794276615.2043993,
-    "seen": 1794528716.7999449,
-    "ast_hash": "702c2c096fb2766ed013ba2f33b64376",
+    "mtime": 1796440110.132672,
+    "seen": 1796440209.4225085,
+    "ast_hash": "733c1c785760388cc7fb4c042cbfbfe7",
     "semantic_hash": ""
   },
   "resources/app/src/services/api/client.ts": {
@@ -792,15 +792,15 @@
     "semantic_hash": ""
   },
   "resources/app/api/src/modules/financial-import.ts": {
-    "mtime": 1795388690.7855134,
-    "seen": 1795877193.547127,
-    "ast_hash": "f66c48b1689a95c1ebefcc601752424b",
+    "mtime": 1796439249.7014315,
+    "seen": 1796440209.4112344,
+    "ast_hash": "afefc7f38a7dc6cee219ce21a39f9b45",
     "semantic_hash": ""
   },
   "resources/app/api/src/services/csv-import.service.ts": {
-    "mtime": 1795956585.5214999,
-    "seen": 1795981850.4555798,
-    "ast_hash": "6f6f8d3001959a25e2d160785949f9cd",
+    "mtime": 1796439248.5116224,
+    "seen": 1796440209.414338,
+    "ast_hash": "cc1bf937b83bc311dcc0f02404c9b934",
     "semantic_hash": ""
   },
   "resources/app/src/pages/ImportacaoFinanceira/index.jsx": {
@@ -810,9 +810,9 @@
     "semantic_hash": ""
   },
   "resources/app/src/services/api/importacao.ts": {
-    "mtime": 1793153289.990813,
-    "seen": 1793154019.3161838,
-    "ast_hash": "524022ea9ac27ddd1f94456fa127620d",
+    "mtime": 1796439260.007648,
+    "seen": 1796440209.4227047,
+    "ast_hash": "7bf6aba09d591613343455f870eda714",
     "semantic_hash": ""
   },
   "resources/app/api/src/__tests__/holerite-reader.test.ts": {
@@ -1380,8 +1380,8 @@
     "semantic_hash": ""
   },
   "resources/app/src/components/Privacy/ConsentBanner.jsx": {
-    "mtime": 1796436859.8178053,
-    "seen": 1796437262.6093912,
+    "mtime": 1796437379.4480247,
+    "seen": 1796440209.4183846,
     "ast_hash": "f77013a4c32ec4e5822eb805b1bfef2d",
     "semantic_hash": ""
   },
@@ -2165,16 +2165,46 @@
     "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
     "semantic_hash": ""
   },
-  ".playwright-cli/page-2026-12-05T02-20-24-702Z.yml": {
-    "mtime": 1796437224.7031367,
-    "seen": 1796437262.5954459,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+  "resources/app/src/components/dashboard/dashboard.test.jsx": {
+    "mtime": 1796440011.3913622,
+    "seen": 1796440209.4188542,
+    "ast_hash": "8941390dfe1b85450a0c3829bfa12ef2",
     "semantic_hash": ""
   },
-  "resources/app/src/components/dashboard/dashboard.test.jsx": {
-    "mtime": 1796437062.6952806,
-    "seen": 1796437262.61008,
-    "ast_hash": "9709ac1c8396fde5f12f5c6d283ab664",
+  ".playwright-cli/page-2026-12-05T02-28-36-438Z.yml": {
+    "mtime": 1796437716.439927,
+    "seen": 1796440209.4054527,
+    "ast_hash": "5866d373afe674f9e57fbb154ecaf68c",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-12-05T02-28-49-095Z.yml": {
+    "mtime": 1796437729.0959904,
+    "seen": 1796440209.4054556,
+    "ast_hash": "fd62ff6bf02a30d4fc26e8c4ec531198",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-12-05T02-28-52-092Z.yml": {
+    "mtime": 1796437732.0934918,
+    "seen": 1796440209.4054573,
+    "ast_hash": "cf00fbc558dba9c14f5d5786f88f2c58",
+    "semantic_hash": ""
+  },
+  "resources/app/api/src/__tests__/transactions-visibility.test.ts": {
+    "mtime": 1796439569.1655636,
+    "seen": 1796440209.409066,
+    "ast_hash": "d22e7542023fdfc9a0d3b1192e5e1ba0",
+    "semantic_hash": ""
+  },
+  "resources/app/src/pages/Transactions/transactions.test.jsx": {
+    "mtime": 1796439464.217636,
+    "seen": 1796440209.4225106,
+    "ast_hash": "bb0ab8c1edb9fbe527bfa5f219899992",
+    "semantic_hash": ""
+  },
+  "resources/app/api/FASE_4.1_RELATO_TECNICO.md": {
+    "mtime": 1796437889.52451,
+    "seen": 1796440209.430906,
+    "ast_hash": "cef916d67006efb872cc76114c31af05",
     "semantic_hash": ""
   }
 }
