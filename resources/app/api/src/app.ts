@@ -18,18 +18,28 @@ import { requireAuth } from './middleware/auth.middleware.js';
 import { globalRateLimiter, authRateLimiter, loginRateLimiter, registerRateLimiter, passwordResetRateLimiter, resendVerificationRateLimiter, uploadRateLimiter } from './middleware/rateLimiter.js';
 import { accountService } from './services/account.service.js';
 import { categoryService } from './services/category.service.js';
-import { historyService } from './services/history.service.js';
+import { historyService, mergeMonthlyHistorySources } from './services/history.service.js';
 import { salaryService } from './services/salary.service.js';
 import { vehicleExpenseService } from './services/vehicle-expense.service.js';
 import { emailService } from './services/email.service.js';
 import { readUserData } from './data/store.js';
 const normalizeCategoryName = (name: unknown) => String(name ?? '').trim().toLowerCase();
+const roundMoney = (value: number) => Number(value.toFixed(2));
 
+/**
+ * Regra financeira: o saldo representa apenas o dinheiro efetivamente movimentado.
+ *  - Receitas realizadas = movimentações 'entrada'; despesas realizadas = movimentações 'saída'
+ *    (inclui contas já pagas, que viram uma saída única ao serem pagas).
+ *  - Transferências entre contas próprias ('transferencia') não são receita nem despesa e não alteram o saldo.
+ *  - Contas pendentes são compromissos futuros: não reduzem o saldo e aparecem em `contasPendentes`.
+ */
 function buildFinancialSummary(data: any, contas: any[], salario: number, realCategories: any[] = []) {
   const transactions = Array.isArray(data.importedTransactions) ? data.importedTransactions : [];
-  const importedIncome = transactions.filter((item: any) => item.type === 'entrada').reduce((sum: number, item: any) => sum + (Number(item.value) || 0), 0);
+  const importedIncome = transactions.filter((item: any) => item.type === 'entrada').reduce((sum: number, item: any) => sum + Math.abs(Number(item.value) || 0), 0);
   const importedExpenses = transactions.filter((item: any) => item.type === 'saída').reduce((sum: number, item: any) => sum + Math.abs(Number(item.value) || 0), 0);
-  const accountBalance = contas.reduce((sum: number, item: any) => sum + (Number(item.valor) || 0), 0);
+  const transfersTotal = transactions.filter((item: any) => item.type === 'transferencia').reduce((sum: number, item: any) => sum + Math.abs(Number(item.value) || 0), 0);
+  const pendingAccounts = contas.filter((item: any) => item.status !== 'paga');
+  const pendingTotal = pendingAccounts.reduce((sum: number, item: any) => sum + (Number(item.valor) || 0), 0);
   // Gasto por categoria: somente despesas ('saída'); receitas e transferências não entram.
   // A chave é o nome normalizado, para que "Moradia" e "moradia " somem na mesma categoria.
   const byCategory = new Map<string, { nome: string; gasto: number }>();
@@ -53,7 +63,18 @@ function buildFinancialSummary(data: any, contas: any[], salario: number, realCa
   });
   const recentActivity = [...transactions.map((item: any) => ({ id: item.id, type: 'transaction', date: item.date || item.importedAt, description: item.description, value: item.value, category: item.category })), ...((data.importHistory || []).filter((item: any) => item.compensationStatus !== 'incomplete').map((item: any) => ({ id: item.id, type: 'import', date: item.importedAt, description: item.fileName, value: item.summary?.imported || 0 })))]
     .sort((a: any, b: any) => String(b.date).localeCompare(String(a.date))).slice(0, 10);
-  return { summary: { saldoTotal: accountBalance + importedIncome - importedExpenses, receitaTotal: salario + importedIncome, despesasImportadas: importedExpenses, gastosPorCategoria: categories, atividadeRecente: recentActivity } };
+  return {
+    summary: {
+      saldoTotal: roundMoney(importedIncome - importedExpenses),
+      receitaTotal: salario + importedIncome,
+      receitaRealizada: roundMoney(importedIncome),
+      despesasImportadas: importedExpenses,
+      transferenciasTotal: roundMoney(transfersTotal),
+      contasPendentes: { total: roundMoney(pendingTotal), quantidade: pendingAccounts.length },
+      gastosPorCategoria: categories,
+      atividadeRecente: recentActivity,
+    },
+  };
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -134,12 +155,12 @@ app.get('/api/financas', requireAuth, async (req, res, next) => {
       ...gastos.filter((category: any) => !realIds.has(String(category.id))),
     ];
     // O histórico mensal gerado pelas importações é gravado no armazenamento JSON do usuário
-    // (rebuildImportedMonthHistory); aqui ele é somado ao histórico do SQLite, sem duplicar ids.
-    const knownHistoryIds = new Set(historico.map((entry: any) => String(entry.id)));
+    // (rebuildImportedMonthHistory); aqui ele é unido ao histórico do SQLite com UMA linha por mês
+    // (ver mergeMonthlyHistorySources), sem duplicar nem descartar dados.
     const importedMonthHistory = data.historico
-      .filter((entry: any) => entry?.userId === userId && typeof entry?.mes === 'string' && !knownHistoryIds.has(String(entry.id)))
+      .filter((entry: any) => entry?.userId === userId && typeof entry?.mes === 'string')
       .map(({ userId: _owner, ...entry }: any) => entry);
-    const mergedHistory = [...historico, ...importedMonthHistory].sort((a: any, b: any) => String(b.mes).localeCompare(String(a.mes)));
+    const mergedHistory = mergeMonthlyHistorySources(historico, importedMonthHistory);
     res.json({
       salario,
       contas,

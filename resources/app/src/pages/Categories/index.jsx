@@ -230,7 +230,7 @@ export function Categories() {
             <section className="panel" style={{ marginTop: '1.5rem' }}>
                 <div className="panel-header">
                     <h3>Suas categorias</h3>
-                    <span>{categorias.length} item{categorias.length !== 1 ? 'ns' : ''}</span>
+                    <span>{categorias.length} {categorias.length === 1 ? 'item' : 'itens'}</span>
                 </div>
 
                 {categorias.length > 0 ? (
@@ -259,26 +259,37 @@ export function Categories() {
                                         aria-valuemax={100}
                                     />
                                 </div>
-                                <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
-                                    <button
-                                        type="button"
-                                        className="btn btn-ghost btn-sm"
-                                        title="Editar categoria"
-                                        aria-label={`Editar categoria ${cat.nome}`}
-                                        onClick={() => openEdit(cat)}
-                                    >
-                                        <Edit2 size={16} strokeWidth={2} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="btn btn-danger btn-sm"
-                                        title="Excluir categoria"
-                                        aria-label={`Excluir categoria ${cat.nome}`}
-                                        onClick={() => setDeleting(cat)}
-                                        disabled={deleteBusy}
-                                    >
-                                        <Trash2 size={16} strokeWidth={2} />
-                                    </button>
+                                <div style={{ display: 'flex', gap: '8px', flexShrink: 0, alignItems: 'center' }}>
+                                    {String(cat.id).startsWith('imported-') ? (
+                                        <span
+                                            className="pill"
+                                            title="Categoria detectada nas transações importadas. Crie uma categoria com este nome para poder editá-la."
+                                        >
+                                            Da importação
+                                        </span>
+                                    ) : (
+                                        <>
+                                            <button
+                                                type="button"
+                                                className="btn btn-ghost btn-sm"
+                                                title="Editar categoria"
+                                                aria-label={`Editar categoria ${cat.nome}`}
+                                                onClick={() => openEdit(cat)}
+                                            >
+                                                <Edit2 size={16} strokeWidth={2} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn btn-danger btn-sm"
+                                                title="Excluir categoria"
+                                                aria-label={`Excluir categoria ${cat.nome}`}
+                                                onClick={() => setDeleting(cat)}
+                                                disabled={deleteBusy}
+                                            >
+                                                <Trash2 size={16} strokeWidth={2} />
+                                            </button>
+                                        </>
+                                    )}
                                 </div>
                             </div>
                         ))}

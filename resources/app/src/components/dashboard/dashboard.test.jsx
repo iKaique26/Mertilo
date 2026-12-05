@@ -235,9 +235,9 @@ describe('Dashboard: destaque da maior despesa', () => {
     const { container } = renderWith([{ id: 'c1', nome: 'Moradia', cor: '#8B5CF6', gasto: 1500 }]);
     const box = container.querySelector('.expense-highlight');
     expect(box).not.toBeNull();
-    expect(box.querySelector('.expense-highlight__title').textContent).toBe('Sua maior despesa no mês foi com Moradia');
+    expect(box.querySelector('.expense-highlight__title').textContent).toBe('Sua maior despesa registrada foi com Moradia');
     expect(box.querySelector('.expense-highlight__value').textContent).toMatch(/1\.500,00/);
-    expect(box.querySelector('.expense-highlight__share').textContent).toBe('15.0% da sua renda');
+    expect(box.querySelector('.expense-highlight__share').textContent).toBe('15.0% das suas entradas registradas');
     expect(box.textContent).not.toMatch(/\d,\d{2}\d/);
   });
 
@@ -245,9 +245,26 @@ describe('Dashboard: destaque da maior despesa', () => {
     const { container } = renderWith([{ id: 'c1', nome: 'Moradia', cor: '#8B5CF6', gasto: 0 }]);
     expect(container.querySelector('.expense-highlight')).toBeNull();
   });
+
+  test('sem entradas registradas o percentual não é inventado (omitido)', () => {
+    const { container } = render(
+      <PrivacyProvider>
+        <FinancialContext.Provider value={{ state: {
+          ...stateWith([{ id: 'c1', nome: 'Moradia', cor: '#8B5CF6', gasto: 1500 }]),
+          salario: 0,
+          summary: { receitaTotal: 0, receitaRealizada: 0, saldoTotal: -1500, despesasImportadas: 1500 },
+        }, dispatch: vi.fn() }}>
+          <Dashboard />
+        </FinancialContext.Provider>
+      </PrivacyProvider>
+    );
+    const box = container.querySelector('.expense-highlight');
+    expect(box.querySelector('.expense-highlight__value').textContent).toMatch(/1\.500,00/);
+    expect(box.querySelector('.expense-highlight__share')).toBeNull();
+  });
 });
 
-describe('Dashboard: card Saídas considera despesas importadas', () => {
+describe('Dashboard: Saídas realizadas e contas pendentes separadas', () => {
   const renderWithSummary = (summary, accounts = []) => render(
     <PrivacyProvider>
       <FinancialContext.Provider value={{ state: {
@@ -258,21 +275,50 @@ describe('Dashboard: card Saídas considera despesas importadas', () => {
       </FinancialContext.Provider>
     </PrivacyProvider>
   );
-  const saidas = (container) => [...container.querySelectorAll('.stat-card')]
-    .find((c) => c.querySelector('.stat-label').textContent.trim() === 'Saídas')
+  const card = (container, label) => [...container.querySelectorAll('.stat-card')]
+    .find((c) => c.querySelector('.stat-label').textContent.trim() === label)
     .querySelector('.stat-value').textContent;
+  const saidas = (container) => card(container, 'Saídas');
 
-  test('sem contas, as despesas importadas aparecem em Saídas (saldo negativo coerente)', () => {
-    const { container } = renderWithSummary({ receitaTotal: 300, saldoTotal: -600, despesasImportadas: 900 });
+  test('despesas importadas aparecem em Saídas', () => {
+    const { container } = renderWithSummary({ receitaTotal: 300, receitaRealizada: 300, saldoTotal: -600, despesasImportadas: 900 });
     expect(saidas(container)).toMatch(/900,00/);
   });
 
-  test('contas cadastradas continuam somando em Saídas junto com as despesas importadas', () => {
+  test('contas pendentes NÃO somam em Saídas nem no saldo e aparecem separadas', () => {
     const { container } = renderWithSummary(
-      { receitaTotal: 0, saldoTotal: 0, despesasImportadas: 900 },
-      [{ id: 'a1', nome: 'Internet', valor: 100, categoria: 'Moradia', isFixed: true }]
+      { receitaTotal: 5000, receitaRealizada: 5000, saldoTotal: 5000, despesasImportadas: 0, contasPendentes: { total: 300, quantidade: 2 } },
+      [
+        { id: 'a1', nome: 'Internet', valor: 180, categoria: 'Moradia', isFixed: true, status: 'pendente' },
+        { id: 'a2', nome: 'Luz', valor: 120, categoria: 'Moradia', isFixed: false, status: 'pendente' },
+      ]
     );
-    expect(saidas(container)).toMatch(/1\.000,00/);
+    expect(saidas(container)).toMatch(/0,00/);
+    expect(card(container, 'Saldo')).toMatch(/5\.000,00/);
+    const note = container.querySelector('.pending-bills');
+    expect(note).not.toBeNull();
+    expect(note.textContent).toMatch(/2 contas a pagar/);
+    expect(note.textContent).toMatch(/300,00/);
+    expect(note.textContent).toMatch(/não descontado do saldo/i);
+  });
+
+  test('após pagar uma conta: saída realizada, saldo reduzido e apenas a restante pendente', () => {
+    const { container } = renderWithSummary(
+      { receitaTotal: 5000, receitaRealizada: 5000, saldoTotal: 4820, despesasImportadas: 180, contasPendentes: { total: 120, quantidade: 1 } },
+      [
+        { id: 'a1', nome: 'Internet', valor: 180, categoria: 'Moradia', isFixed: true, status: 'paga' },
+        { id: 'a2', nome: 'Luz', valor: 120, categoria: 'Moradia', isFixed: false, status: 'pendente' },
+      ]
+    );
+    expect(saidas(container)).toMatch(/180,00/);
+    expect(card(container, 'Saldo')).toMatch(/4\.820,00/);
+    expect(container.querySelector('.pending-bills').textContent).toMatch(/1 conta a pagar/);
+    expect(container.querySelector('.pending-bills').textContent).toMatch(/120,00/);
+  });
+
+  test('sem contas pendentes o aviso não é exibido', () => {
+    const { container } = renderWithSummary({ receitaTotal: 0, saldoTotal: 0, despesasImportadas: 0 });
+    expect(container.querySelector('.pending-bills')).toBeNull();
   });
 
   test('summary.despesaTotal, quando enviado, tem prioridade', () => {

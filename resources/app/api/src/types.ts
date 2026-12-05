@@ -14,7 +14,13 @@ export interface Account {
   categoria: string;
   isFixed: boolean;
   data: string;
+  /** 'pendente' = compromisso futuro (não altera o saldo); 'paga' = saída já realizada. */
+  status: AccountStatus;
+  paidAt?: string;
+  paymentTransactionId?: string;
 }
+
+export type AccountStatus = 'pendente' | 'paga';
 
 export interface MonthlyHistory {
   id: string;
@@ -60,6 +66,8 @@ export interface ImportedFinancialTransaction {
   potentialDuplicate?: boolean;
   manualReview?: boolean;
   transactionId?: string;
+  /** Conta (compromisso) paga que originou esta saída; ausente nas movimentações importadas. */
+  accountId?: string;
   line: number;
   importSource: string;
   importedAt: string;

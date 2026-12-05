@@ -1,11 +1,10 @@
 /**
  * Página Accounts - Gerenciamento de contas
  *
- * Semântica do modelo (mantida conforme a arquitetura existente):
- * um registro de "conta" é um lançamento de despesa a pagar.
+ * Semântica do modelo: um registro de "conta" é um compromisso futuro (despesa a pagar).
+ * Contas PENDENTES não reduzem o saldo: o saldo é formado apenas por movimentações realizadas.
+ * Ao pagar uma conta, o servidor registra uma única saída e a conta passa a "paga".
  * `isFixed` distingue despesa recorrente (fixa) de despesa ocasional (variável).
- * O saldo é calculado contra o salário configurado, nunca somando contas como
- * se fossem saldos bancários.
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -28,6 +27,7 @@ import {
   TrendingDown,
   Scale,
   AlertCircle,
+  CheckCircle2,
 } from 'lucide-react';
 
 const formatCurrency = (value) =>
@@ -58,6 +58,7 @@ export function Accounts() {
 
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [payingId, setPayingId] = useState(null);
 
   const [toast, setToast] = useState(null);
 
@@ -79,14 +80,21 @@ export function Accounts() {
   /* ---------------------------------------------------------------- */
 
   const metrics = useMemo(() => {
-    const total = contas.reduce((sum, acc) => sum + (Number(acc.valor) || 0), 0);
-    const fixas = contas
-      .filter((c) => c.isFixed)
-      .reduce((sum, acc) => sum + (Number(acc.valor) || 0), 0);
-    const variaveis = total - fixas;
-    const renda = Number(state.summary?.receitaTotal ?? state.salario) || 0;
-    return { total, fixas, variaveis, renda, saldo: renda - total };
-  }, [contas, state.salario, state.summary]);
+    const pendentes = contas.filter((acc) => acc.status !== 'paga');
+    const sum = (list) => list.reduce((acc, item) => acc + (Number(item.valor) || 0), 0);
+    const total = sum(pendentes);
+    const fixas = sum(pendentes.filter((c) => c.isFixed));
+    const saldo = Number(state.summary?.saldoTotal) || 0;
+    return {
+      total,
+      fixas,
+      variaveis: total - fixas,
+      pendentes: pendentes.length,
+      pagas: contas.length - pendentes.length,
+      saldo,
+      saldoAposPagar: saldo - total,
+    };
+  }, [contas, state.summary]);
 
   /* ---------------------------------------------------------------- */
   /* Ações                                                              */
@@ -181,6 +189,26 @@ export function Accounts() {
     }
   }
 
+  async function handlePay(account) {
+    if (payingId) return;
+    setPayingId(account.id);
+    try {
+      const result = await financialService.payAccount(account.id);
+      // O pagamento muda saldo, saídas, histórico e transações: recarrega o estado a partir do servidor.
+      const refreshed = await financialService.getAllFinancialData();
+      dispatch({ type: 'SET_DATA', payload: refreshed });
+      showToast(
+        result.jaPaga
+          ? `A conta "${account.nome}" já estava paga.`
+          : `Pagamento de "${account.nome}" registrado: ${formatCurrency(account.valor)} saíram do saldo.`
+      );
+    } catch (error) {
+      showToast(readError(error, 'Não foi possível registrar o pagamento.'), 'error');
+    } finally {
+      setPayingId(null);
+    }
+  }
+
   async function handleDelete() {
     if (!deleting || deleteBusy) return;
     setDeleteBusy(true);
@@ -239,7 +267,7 @@ export function Accounts() {
           <p className="eyebrow">Gerenciamento</p>
           <h1>Suas contas</h1>
           <p style={{ color: 'var(--color-text-secondary)', marginTop: '0.5rem' }}>
-            Registre suas contas a pagar e acompanhe o saldo do mês
+            Registre suas contas a pagar. Elas só saem do saldo quando você registra o pagamento
           </p>
         </div>
         <button className="btn btn-primary btn-md" onClick={openCreate} disabled={saving}>
@@ -256,12 +284,13 @@ export function Accounts() {
           <div className="stat-header">
             <div className="stat-label">
               <Wallet size={18} strokeWidth={2} />
-              <span>Total em contas</span>
+              <span>A pagar</span>
             </div>
           </div>
           <strong className="stat-value">{formatCurrency(metrics.total)}</strong>
           <small>
-            {contas.length} conta{contas.length !== 1 ? 's' : ''} a pagar
+            {metrics.pendentes} conta{metrics.pendentes !== 1 ? 's' : ''} pendente{metrics.pendentes !== 1 ? 's' : ''}
+            {metrics.pagas > 0 ? ` · ${metrics.pagas} paga${metrics.pagas !== 1 ? 's' : ''}` : ''}
           </small>
         </article>
 
@@ -269,36 +298,36 @@ export function Accounts() {
           <div className="stat-header">
             <div className="stat-label">
               <Repeat size={18} strokeWidth={2} />
-              <span>Despesas fixas</span>
+              <span>Fixas pendentes</span>
             </div>
           </div>
           <strong className="stat-value">{formatCurrency(metrics.fixas)}</strong>
-          <small>{contas.filter((c) => c.isFixed).length} recorrente(s)</small>
+          <small>{contas.filter((c) => c.isFixed && c.status !== 'paga').length} recorrente(s)</small>
         </article>
 
         <article className="stat-card">
           <div className="stat-header">
             <div className="stat-label">
               <TrendingDown size={18} strokeWidth={2} />
-              <span>Despesas variáveis</span>
+              <span>Variáveis pendentes</span>
             </div>
           </div>
           <strong className="stat-value">{formatCurrency(metrics.variaveis)}</strong>
-          <small>{contas.filter((c) => !c.isFixed).length} eventual(is)</small>
+          <small>{contas.filter((c) => !c.isFixed && c.status !== 'paga').length} eventual(is)</small>
         </article>
 
         <article className={`stat-card ${metrics.saldo < 0 ? 'negative' : 'positive'}`}>
           <div className="stat-header">
             <div className="stat-label">
               <Scale size={18} strokeWidth={2} />
-              <span>Saldo do mês</span>
+              <span>Saldo disponível</span>
             </div>
           </div>
           <strong className="stat-value">{formatCurrency(metrics.saldo)}</strong>
           <small>
-            {metrics.renda > 0
-              ? `Renda de ${formatCurrency(metrics.renda)}`
-              : 'Defina sua renda para calcular o saldo'}
+            {metrics.total > 0
+              ? `Após pagar as pendentes: ${formatCurrency(metrics.saldoAposPagar)}`
+              : 'Dinheiro efetivamente disponível'}
           </small>
         </article>
       </section>
@@ -307,7 +336,7 @@ export function Accounts() {
         <div className="panel-header">
           <h3>Contas registradas</h3>
           <span>
-            {contas.length} item{contas.length !== 1 ? 'ns' : ''}
+            {contas.length} {contas.length === 1 ? 'item' : 'itens'}
           </span>
         </div>
 
@@ -320,11 +349,27 @@ export function Accounts() {
                   <small>{account.categoria}</small>
                 </div>
                 <div className="account-meta">
+                  <span className={`pill ${account.status === 'paga' ? 'active' : ''}`}>
+                    {account.status === 'paga' ? 'Paga' : 'Pendente'}
+                  </span>
                   <span className={`pill ${account.isFixed ? 'active' : ''}`}>
                     {account.isFixed ? 'Fixa' : 'Variável'}
                   </span>
                   <strong>{formatCurrency(account.valor)}</strong>
                   <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+                    {account.status !== 'paga' && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        title="Registrar pagamento"
+                        aria-label={`Pagar conta ${account.nome}`}
+                        onClick={() => handlePay(account)}
+                        disabled={Boolean(payingId)}
+                      >
+                        <CheckCircle2 size={16} strokeWidth={2} />
+                        {payingId === account.id ? 'Pagando...' : 'Pagar'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -413,11 +458,15 @@ export function Accounts() {
               min="0"
               step="0.01"
               value={form.valor}
+              disabled={editing?.status === 'paga'}
               onChange={(e) => setForm((f) => ({ ...f, valor: e.target.value }))}
               placeholder="0,00"
               aria-invalid={fieldErrors.valor ? 'true' : 'false'}
               aria-describedby={fieldErrors.valor ? 'account-valor-error' : undefined}
             />
+            {editing?.status === 'paga' && (
+              <small style={{ color: 'var(--color-text-secondary)' }}>O valor de uma conta paga não pode ser alterado.</small>
+            )}
             {fieldErrors.valor && (
               <small className="form-error" id="account-valor-error">
                 {fieldErrors.valor}

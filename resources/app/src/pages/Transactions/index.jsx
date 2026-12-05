@@ -387,7 +387,9 @@ export function Transactions() {
           <>
             Tem certeza que deseja excluir <strong>{deleting?.description}</strong> no valor de{' '}
             <strong>{formatCurrency(Math.abs(Number(deleting?.value) || 0))}</strong>? O saldo e os
-            totais serão recalculados. Esta ação não pode ser desfeita.
+            totais serão recalculados.
+            {deleting?.accountId ? ' A conta vinculada a este pagamento voltará a ficar pendente.' : ''}{' '}
+            Esta ação não pode ser desfeita.
           </>
         }
         onConfirm={handleDelete}

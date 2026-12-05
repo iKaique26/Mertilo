@@ -389,6 +389,12 @@ const migrations: Record<string, string> = {
     CREATE INDEX IF NOT EXISTS idx_irpf_exercises_user_year ON irpf_exercises(user_id, year);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_irpf_exercises_legacy_null_year ON irpf_exercises(year) WHERE user_id IS NULL;
   `,
+  '016_accounts_payment_state': `
+    ALTER TABLE accounts ADD COLUMN status TEXT NOT NULL DEFAULT 'pendente';
+    ALTER TABLE accounts ADD COLUMN paid_at TEXT;
+    ALTER TABLE accounts ADD COLUMN payment_transaction_id TEXT;
+    CREATE INDEX IF NOT EXISTS idx_accounts_user_status ON accounts(user_id, status);
+  `,
 };
 
 const migrationRequirements: Record<string, string[]> = {
@@ -541,6 +547,16 @@ function executeMigration(db: Database.Database, migrationName: string): void {
             'CREATE UNIQUE INDEX IF NOT EXISTS idx_irpf_exercises_legacy_null_year ON irpf_exercises(year) WHERE user_id IS NULL;',
           ].join('\n');
         }
+      }
+      if (migrationName === '016_accounts_payment_state') {
+        ensureUserIdColumn(db, 'accounts');
+        cleanSql = cleanSql
+          .split(';')
+          .filter((statement) => {
+            const match = statement.match(/ALTER TABLE accounts ADD COLUMN (\w+)/i);
+            return !match || !columnExists(db, 'accounts', match[1]);
+          })
+          .join(';');
       }
       db.exec(cleanSql);
       db.prepare('INSERT OR IGNORE INTO schema_migrations (migration_name) VALUES (?)').run(migrationName);

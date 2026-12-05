@@ -52,6 +52,14 @@ export const financialService = {
     });
   },
 
+  /** Paga uma conta pendente: registra uma saída realizada (idempotente no servidor). */
+  async payAccount(id: string, data?: string): Promise<{ conta: Account; movimentacao: unknown; jaPaga: boolean }> {
+    return apiCall<{ conta: Account; movimentacao: unknown; jaPaga: boolean }>(
+      `/financas/contas/${encodeURIComponent(id)}/pagar`,
+      { method: 'POST', body: JSON.stringify(data ? { data } : {}) }
+    );
+  },
+
   /* ------------------------------------------------------------------ */
   /* Categorias                                                          */
   /* ------------------------------------------------------------------ */

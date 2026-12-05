@@ -4,6 +4,7 @@ import { detectEncoding, detectHeaderRow, detectDateFormat, parseMonetary } from
 import { exercisesRepository } from '../modules/irpf/repositories/exercise.repository.js';
 import { incomeRepository } from '../modules/irpf/repositories/income.repository.js';
 import { getDatabase } from '../database/db.js';
+import { accountRepository } from '../repositories/account.repository.js';
 import type { ImportCompensationRecord } from '../types.js';
 
 export function sanitizeCsvFormula(value: string | null | undefined): string {
@@ -197,6 +198,7 @@ export interface CsvImportPreview {
     rows: number;
     entries: number;
     exits: number;
+    transfers?: number;
     invalid: number;
     duplicates: number;
     toReview: number;
@@ -589,41 +591,21 @@ interface ExistingPoolEntry {
 
 interface ExistingMatchPool {
   existingIds: Set<string>;
-  byTransactionId: Map<string, ExistingPoolEntry[]>;
-  byMatchKey: Map<string, ExistingPoolEntry[]>;
+  existingEntries: Map<string, ExistingPoolEntry[]>;
 }
 
-function isMatchKeyEqual(candidate: { date: string; description: string; value: number; account?: string }, existing: ExistingPoolEntry): boolean {
-  const candDate = String(candidate.date || '').trim().slice(0, 10);
-  const existingDate = String(existing.dateRaw).trim().slice(0, 10);
-  if (candDate !== existingDate) return false;
-
-  const candDesc = normalizeDescription(candidate.description);
-  const existingDesc = normalizeDescription(existing.description);
-  if (candDesc !== existingDesc) return false;
-
-  const candValue = Math.abs(Number(candidate.value) || 0);
-  const existingValue = Math.abs(Number(existing.value) || 0);
-  if (candValue !== existingValue) return false;
-
-  // Account: match if both have same account, or both have no account
-  const candAcc = candidate.account ? String(candidate.account).trim() : '';
-  const existingAcc = existing.account ? String(existing.account).trim() : '';
-  if (candAcc !== existingAcc) return false;
-
-  return true;
+function normalizeAccountForMatch(account: unknown): string {
+  return account ? String(account).trim().toLowerCase() : '';
 }
 
-function buildExistingMatchPool(existingRecords: any[]): { existingIds: Set<string>; existingEntries: Map<string, ExistingPoolEntry> } {
-  const existingIds = new Set<string>;
-  const existingEntries = new Map<string, ExistingPoolEntry>();
+function buildExistingMatchPool(existingRecords: any[]): ExistingMatchPool {
+  const existingIds = new Set<string>();
+  const existingEntries = new Map<string, ExistingPoolEntry[]>();
 
   for (const existingItem of existingRecords) {
     if (!existingItem || typeof existingItem !== 'object') continue;
     if (existingItem.id) existingIds.add(String(existingItem.id));
 
-    const acc = existingItem.account ? String(existingItem.account).trim().toLowerCase() : '';
-    const key = `${String(existingItem.date || '').trim().slice(0, 10)}|${normalizeDescription(String(existingItem.description || '')).toLowerCase()}|${Math.abs(Number(existingItem.value) || 0)}|${acc}`;
     const entry: ExistingPoolEntry = {
       id: existingItem.id ? String(existingItem.id) : undefined,
       description: String(existingItem.description || '').trim(),
@@ -632,17 +614,26 @@ function buildExistingMatchPool(existingRecords: any[]): { existingIds: Set<stri
       account: existingItem.account ? String(existingItem.account).trim() : undefined,
       consumed: false,
     };
-    // Store by composite key (including account); keep first entry for each unique key
-    if (!existingEntries.has(key)) {
-      existingEntries.set(key, entry);
-    }
+    // Chave sem conta: a conta só desempata/impede o casamento em claimExistingMatch.
+    // Todas as ocorrências são mantidas para que linhas legítimas idênticas (mesmo dia, valor e descrição)
+    // sejam consumidas uma a uma na reimportação.
+    const key = buildDuplicateMatchKey({ date: entry.dateRaw, description: entry.description, value: entry.value });
+    const bucket = existingEntries.get(key);
+    if (bucket) bucket.push(entry);
+    else existingEntries.set(key, [entry]);
   }
 
   return { existingIds, existingEntries };
 }
 
+/**
+ * Casa o candidato com um registro já existente, consumindo-o (cada registro existente casa uma única vez).
+ * Regra de conta: contas conhecidas e diferentes nunca casam; se um dos lados não informa conta
+ * (ex.: CSV sem coluna de conta reimportado sobre registros que têm conta), o casamento ocorre por data, valor e descrição.
+ * Contas idênticas têm prioridade sobre o casamento "sem conta".
+ */
 function claimExistingMatch(
-  pool: { existingIds: Set<string>; existingEntries: Map<string, ExistingPoolEntry> },
+  pool: ExistingMatchPool,
   candidate: { id?: string; date: string; description: string; value: number; account?: string; type?: string; transactionId?: string },
   options: { checkId?: boolean } = {}
 ): boolean {
@@ -650,18 +641,18 @@ function claimExistingMatch(
     return true;
   }
 
-  const candAcc = candidate.account ? String(candidate.account).trim().toLowerCase() : '';
-  const key = `${String(candidate.date || '').trim().slice(0, 10)}|${normalizeDescription(String(candidate.description || '')).toLowerCase()}|${Math.abs(Number(candidate.value) || 0)}|${candAcc}`;
+  const bucket = pool.existingEntries.get(buildDuplicateMatchKey(candidate));
+  if (!bucket) return false;
 
-  const existing = pool.existingEntries.get(key);
+  const candidateAccount = normalizeAccountForMatch(candidate.account);
+  const available = bucket.filter((entry) => !entry.consumed);
+  const match =
+    available.find((entry) => normalizeAccountForMatch(entry.account) === candidateAccount) ||
+    available.find((entry) => !candidateAccount || !normalizeAccountForMatch(entry.account));
 
-  if (!existing) return false;
+  if (!match) return false;
 
-  // Avoid matching already-consumed entries (prevents double-counting duplicates)
-  if (existing.consumed) return false;
-
-  // Mark as consumed so it won't match again
-  existing.consumed = true;
+  match.consumed = true;
   return true;
 }
 
@@ -780,10 +771,18 @@ export function parseCsvPreview(rawCsv: string, options: { userId?: string; file
     allRecords.push(record);
   }
 
+  const transferIds = detectOwnTransferIds([...existing, ...allRecords]);
+  if (transferIds.size > 0) {
+    for (let index = 0; index < allRecords.length; index += 1) {
+      if (transferIds.has(allRecords[index].id)) allRecords[index] = asOwnTransfer(allRecords[index]);
+    }
+  }
+
   const summary = {
     rows: Math.max(0, rows.length - headerIdx - 1),
     entries: allRecords.filter((record) => record.type === 'entrada').length,
     exits: allRecords.filter((record) => record.type === 'saída').length,
+    transfers: allRecords.filter((record) => record.type === 'transferencia').length,
     invalid: errors.length,
     duplicates: allRecords.filter((record) => record.potentialDuplicate).length,
     toReview: allRecords.filter((record) => record.manualReview).length,
@@ -797,6 +796,54 @@ export function parseCsvPreview(rawCsv: string, options: { userId?: string; file
     records: allRecords,
     errors,
   };
+}
+
+const TRANSFER_CATEGORY = 'Transferências entre contas próprias';
+const TRANSFER_WORDING = /\b(transfer\w*|ted|doc|pix)\b/;
+
+/**
+ * Identifica transferências entre contas próprias do usuário. Critério conservador (todos obrigatórios):
+ * uma única saída e uma única entrada com a mesma data e o mesmo valor absoluto, em contas informadas e
+ * DIFERENTES, e ao menos uma das descrições com redação de transferência (transferência/TED/DOC/PIX).
+ * Descrição isolada nunca basta; grupos ambíguos (mais de uma saída ou entrada) são ignorados.
+ * Retorna os ids das movimentações que devem virar `transferencia`.
+ */
+function detectOwnTransferIds(
+  records: Array<{ id?: string; type?: string; date?: string; value?: number; account?: string; description?: string; potentialDuplicate?: boolean }>
+): Set<string> {
+  const groups = new Map<string, { outs: typeof records; ins: typeof records }>();
+  for (const record of records) {
+    if (!record?.id || record.potentialDuplicate) continue;
+    // Registros já marcados como transferência (ex.: sinalizados no preview) mantêm a direção pelo sinal do valor.
+    const direction = record.type === 'entrada' || record.type === 'saída'
+      ? record.type
+      : record.type === 'transferencia' ? ((Number(record.value) || 0) < 0 ? 'saída' : 'entrada') : null;
+    if (!direction) continue;
+    if (!normalizeAccountForMatch(record.account)) continue;
+    const amount = Math.abs(Number(record.value) || 0);
+    if (!(amount > 0)) continue;
+    const key = `${String(record.date || '').trim().slice(0, 10)}|${amount.toFixed(2)}`;
+    const group = groups.get(key) || { outs: [], ins: [] };
+    (direction === 'saída' ? group.outs : group.ins).push(record);
+    groups.set(key, group);
+  }
+
+  const flagged = new Set<string>();
+  for (const { outs, ins } of groups.values()) {
+    if (outs.length !== 1 || ins.length !== 1) continue;
+    const [out] = outs;
+    const [inc] = ins;
+    if (normalizeAccountForMatch(out.account) === normalizeAccountForMatch(inc.account)) continue;
+    const wording = TRANSFER_WORDING.test(normalizeDescription(out.description || '')) || TRANSFER_WORDING.test(normalizeDescription(inc.description || ''));
+    if (!wording) continue;
+    flagged.add(String(out.id));
+    flagged.add(String(inc.id));
+  }
+  return flagged;
+}
+
+function asOwnTransfer<T extends { type?: string; category?: string; subcategory?: string; status?: string; confidence?: number; manualReview?: boolean }>(record: T): T {
+  return { ...record, type: 'transferencia', category: TRANSFER_CATEGORY, subcategory: 'Transferência', status: 'importado', confidence: 0.95, manualReview: false } as T;
 }
 
 function ensureCategory(data: any, categoryName: string, userId: string): void {
@@ -940,6 +987,12 @@ export function deleteImportedTransaction(userId: string | undefined, transactio
         }
       } catch { /* ignore best-effort empty exercise cleanup on single tx delete */ }
     }
+  }
+
+  if (res.removed && preTarget.accountId) {
+    // Saída de pagamento de conta excluída: a conta volta a ser um compromisso pendente
+    // (evita uma conta "paga" sem a saída correspondente).
+    accountRepository.reopen(String(preTarget.accountId), ownerId);
   }
 
   return res;
@@ -1270,6 +1323,26 @@ export function confirmCsvImport(payload: { userId?: string; records: ImportReco
       };
     }
 
+    // Transferências entre contas próprias: o pareamento considera também o que já foi importado
+    // (ex.: um CSV por banco). Ambos os lados passam a `transferencia` (neutras no saldo e nos totais).
+    const ownedExisting = existingTransactions.filter((record: any) => record?.userId === ownerId);
+    const transferIds = detectOwnTransferIds([...ownedExisting, ...dedupedRecords]);
+    const flipIfTransfer = (record: any) =>
+      record?.userId === ownerId && transferIds.has(String(record.id)) ? asOwnTransfer(record) : record;
+    let nextExistingTransactions = existingTransactions;
+    let nextExistingImports = existingImports;
+    if (transferIds.size > 0) {
+      for (let index = 0; index < dedupedRecords.length; index += 1) {
+        dedupedRecords[index] = flipIfTransfer(dedupedRecords[index]);
+      }
+      nextExistingTransactions = existingTransactions.map(flipIfTransfer);
+      nextExistingImports = existingImports.map((batch: any) =>
+        batch.userId === ownerId && Array.isArray(batch.transactions)
+          ? { ...batch, transactions: batch.transactions.map(flipIfTransfer) }
+          : batch
+      );
+    }
+
     for (const record of dedupedRecords) {
       ensureCategory(data, record.category, ownerId);
     }
@@ -1289,8 +1362,8 @@ export function confirmCsvImport(payload: { userId?: string; records: ImportReco
       transactions: dedupedRecords,
     };
 
-    data.importHistory = [importBatch, ...existingImports];
-    data.importedTransactions = [...existingTransactions, ...dedupedRecords];
+    data.importHistory = [importBatch, ...nextExistingImports];
+    data.importedTransactions = [...nextExistingTransactions, ...dedupedRecords];
     rebuildImportedMonthHistory(data, ownerId);
     return {
       data,

@@ -72,6 +72,24 @@ export const accountController = {
   },
 
   /**
+   * POST /api/financas/contas/:id/pagar
+   * Registra a saída realizada e marca a conta como paga (idempotente).
+   */
+  async pay(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user?.id;
+      const result = await accountService.pay(req.params.id, userId, req.body?.data);
+      if (!result) {
+        return notFound(res, 'Conta não encontrada');
+      }
+      res.json({ conta: result.account, movimentacao: result.transaction, jaPaga: result.alreadyPaid });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Erro ao pagar conta';
+      return badRequest(res, message);
+    }
+  },
+
+  /**
    * DELETE /api/financas/contas/:id
    */
   async delete(req: Request, res: Response) {

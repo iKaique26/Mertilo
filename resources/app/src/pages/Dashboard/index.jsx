@@ -30,6 +30,7 @@ import {
   CategoryDistribution,
   AccountsPanel,
   HistoryPanel,
+  PendingBills,
 } from '../../components/dashboard';
 // Importa ícones (tendência de alta e "+" para adicionar)
 import { TrendingUp, PlusCircle } from 'lucide-react';
@@ -123,14 +124,14 @@ function buildSavingsRecommendations({ salario, contas, categories, history, tot
   if (totalExpenses > salario && mainCategory) {
     recommendations.push({
       title: 'Alerta de orçamento',
-      description: `Alerta: Você gastou mais do que ganhou este mês. Reveja seus gastos com ${mainCategory.nome}.`,
+      description: `Alerta: suas saídas registradas superam suas entradas registradas. Reveja seus gastos com ${mainCategory.nome}.`,
       value: 'Atenção',
     });
   } else if (balance > 0) {
     // Caso contrário, se sobrou saldo, incentiva investir
     recommendations.push({
       title: 'Boa evolução',
-      description: `Parabéns! Você economizou ${formatCurrency(balance)} este mês. Considere investir esse valor.`,
+      description: `Parabéns! Seu saldo disponível é de ${formatCurrency(balance)}. Considere investir parte desse valor.`,
       value: 'Investir',
     });
   }
@@ -225,8 +226,9 @@ export function Dashboard() {
   // Extrair dados
   // summary é o resumo financeiro vindo do backend (pode estar ausente)
   const summary = state.summary || {};
-  // Salário/receita total: prioriza summary.receitaTotal, senão state.salario, senão 0
-  const salario = Number(summary.receitaTotal ?? state.salario) || 0;
+  // Entradas: valor realizado (movimentações de entrada). Sem `receitaRealizada` (resposta antiga),
+  // recai em receitaTotal e, por fim, no salário configurado.
+  const salario = Number(summary.receitaRealizada ?? summary.receitaTotal ?? state.salario) || 0;
   // Lista de contas
   const contas = state.accounts || [];
   // Categorias: prioriza as do summary (gastosPorCategoria); se vazio, usa state.categories
@@ -236,22 +238,18 @@ export function Dashboard() {
   const historicoFiltrado = filterHistoryByPeriod(historico, selectedPeriod);
 
   // Calcular métricas
-  // Soma total das contas (valor de cada conta)
-  const totalFixos = contas.reduce(
-    (sum, item) => sum + (Number(item.valor) || 0),
-    0
-  );
-  // Saldo: prioriza summary.saldoTotal; senão calcula (salario - totalFixos)
-  const saldo = Number(summary.saldoTotal ?? (salario - totalFixos));
-  // Total de despesas: prioriza summary.despesaTotal, depois summary.totalDespesas; senão contas
-  // cadastradas + despesas vindas de importação (summary.despesasImportadas, único campo de
-  // despesa que o backend envia hoje — sem ele o card "Saídas" ignorava os extratos importados).
+  // Contas pendentes são compromissos futuros: aparecem à parte e NÃO reduzem o saldo.
+  const contasPendentesLista = contas.filter((item) => item.status !== 'paga');
+  const totalPendente = Number(
+    summary.contasPendentes?.total ??
+      contasPendentesLista.reduce((sum, item) => sum + (Number(item.valor) || 0), 0)
+  ) || 0;
+  const quantidadePendentes = Number(summary.contasPendentes?.quantidade ?? contasPendentesLista.length) || 0;
+  // Total de despesas REALIZADAS (saídas efetivas, inclui contas já pagas). Contas pendentes nunca entram.
   const totalExpenses =
-    Number(
-      summary.despesaTotal ??
-        summary.totalDespesas ??
-        totalFixos + (Number(summary.despesasImportadas) || 0)
-    ) || 0;
+    Number(summary.despesaTotal ?? summary.totalDespesas ?? summary.despesasImportadas) || 0;
+  // Saldo: dinheiro efetivamente disponível (entradas realizadas - saídas realizadas)
+  const saldo = Number(summary.saldoTotal ?? (salario - totalExpenses));
   // Gera recomendações de economia a partir dos dados
   const recommendations = buildSavingsRecommendations({
     salario,
@@ -301,29 +299,32 @@ export function Dashboard() {
       {/* Stats Grid - 4 métricas principais, repassadas ao componente */}
       <StatsGrid
         salario={salario}
-        totalFixos={totalFixos}
         rendaTotal={rendaTotal}
         gastoMedio={gastoMedio}
         totalExpenses={totalExpenses}
         saldo={saldo}
       />
 
-      {/* Destaque da maior despesa do mês.
-          IIFE (função autoexecutável) para calcular "maior" e "share" localmente e
-          retornar o JSX. Só renderiza quando há categorias. */}
+      {/* Contas pendentes: compromissos futuros, separados do saldo */}
+      <PendingBills total={totalPendente} quantidade={quantidadePendentes} />
+
+      {/* Destaque da maior despesa registrada (gasto acumulado por categoria, apenas saídas reais).
+          O percentual usa a mesma base (entradas realizadas acumuladas) e é omitido sem base. */}
       {categorias.length > 0 && (() => {
         const maior = [...categorias].sort((a, b) => Number(b.gasto) - Number(a.gasto))[0];
         // Sem gasto registrado não há "maior despesa" a destacar.
         if (!(Number(maior?.gasto) > 0)) return null;
-        const share = salario > 0 ? (Number(maior?.gasto || 0) / salario) * 100 : 0;
+        const share = salario > 0 ? (Number(maior?.gasto || 0) / salario) * 100 : null;
         // Nome, valor e percentual em elementos próprios: evita que os textos fiquem
         // colados (ex.: "R$ 1.500,0017.6%") para leitores de tela e ao copiar o texto.
         return (
           <div className="expense-highlight">
-            <strong className="expense-highlight__title">Sua maior despesa no mês foi com {maior?.nome}</strong>{' '}
+            <strong className="expense-highlight__title">Sua maior despesa registrada foi com {maior?.nome}</strong>{' '}
             <div className="expense-highlight__figures">
               <strong className="expense-highlight__value">{formatCurrency(maior?.gasto)}</strong>{' '}
-              <span className="expense-highlight__share">{share.toFixed(1)}% da sua renda</span>
+              {share !== null && (
+                <span className="expense-highlight__share">{share.toFixed(1)}% das suas entradas registradas</span>
+              )}
             </div>
           </div>
         );

@@ -12,8 +12,20 @@ paths:
       responses: { '200': { description: API disponível } }
   /api/financas:
     get:
-      summary: Retorna todos os dados financeiros
-      responses: { '200': { description: Dados financeiros } }
+      summary: Retorna todos os dados financeiros do usuário autenticado
+      description: >-
+        `summary.saldoTotal` considera apenas movimentações realizadas (entradas menos saídas importadas ou pagas).
+        Contas pendentes são compromissos futuros e aparecem em `summary.contasPendentes`, sem reduzir o saldo.
+        Transferências entre contas próprias (`type: transferencia`) não são receita nem despesa.
+        O histórico mensal tem uma linha por mês (fechamentos do SQLite unidos ao histórico das importações).
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: Dados financeiros
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FinancialData' }
+        '401': { description: Não autenticado }
   /api/financas/salario:
     get:
       summary: Consulta o salário atual
@@ -28,25 +40,204 @@ paths:
       responses: { '200': { description: Salário atualizado } }
   /api/financas/contas:
     get:
-      summary: Lista contas
-      responses: { '200': { description: Lista de contas } }
+      summary: Lista as contas (compromissos) do usuário
+      security: [ { bearerAuth: [] } ]
+      responses:
+        '200':
+          description: Lista de contas
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Conta' } }
+        '401': { description: Não autenticado }
     post:
-      summary: Cria uma conta
+      summary: Cadastra uma conta pendente (compromisso futuro, não altera o saldo)
+      security: [ { bearerAuth: [] } ]
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ContaInput' }
-      responses: { '201': { description: Conta criada } }
+      responses:
+        '201':
+          description: Conta criada com status `pendente`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conta' }
+        '400': { description: Dados inválidos }
+        '401': { description: Não autenticado }
   /api/financas/contas/{id}:
-    put:
-      summary: Atualiza uma conta
+    get:
+      summary: Consulta uma conta do usuário
+      security: [ { bearerAuth: [] } ]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
-      responses: { '200': { description: Conta atualizada }, '404': { description: Conta não encontrada } }
+      responses:
+        '200':
+          description: Conta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conta' }
+        '401': { description: Não autenticado }
+        '404': { description: Conta não encontrada (ou de outro usuário) }
+    put:
+      summary: Atualiza nome, valor, categoria ou tipo fixo de uma conta
+      description: >-
+        O estado (`status`, `paidAt`, `paymentTransactionId`) não é alterável por este endpoint.
+        O valor de uma conta já paga não pode ser alterado (retorna 400), pois a saída realizada permanece intacta.
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContaUpdate' }
+      responses:
+        '200':
+          description: Conta atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conta' }
+        '400': { description: Dados inválidos ou tentativa de alterar o valor de conta paga }
+        '401': { description: Não autenticado }
+        '404': { description: Conta não encontrada (ou de outro usuário) }
     delete:
       summary: Remove uma conta
+      description: >-
+        Remove apenas o compromisso. Se a conta já foi paga, a saída realizada (movimentação) é mantida e o saldo não muda.
+      security: [ { bearerAuth: [] } ]
       parameters: [ { $ref: '#/components/parameters/Id' } ]
-      responses: { '204': { description: Conta removida }, '404': { description: Conta não encontrada } }
+      responses:
+        '200':
+          description: Conta removida
+          content:
+            application/json:
+              schema: { type: object, properties: { message: { type: string } } }
+        '401': { description: Não autenticado }
+        '404': { description: Conta não encontrada (ou de outro usuário) }
+  /api/financas/contas/{id}/pagar:
+    post:
+      summary: Paga uma conta pendente
+      description: >-
+        Registra UMA saída realizada (id determinístico `payment-{id}`, origem `conta-paga`) e marca a conta como `paga`.
+        Idempotente: pagar novamente devolve `jaPaga: true` sem criar nova movimentação. Excluir a movimentação
+        vinculada reabre a conta como pendente.
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data: { type: string, format: date, description: 'Data do pagamento (AAAA-MM-DD, data real do calendário). Padrão: hoje.' }
+      responses:
+        '200':
+          description: Conta paga
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  conta: { $ref: '#/components/schemas/Conta' }
+                  movimentacao: { $ref: '#/components/schemas/Movimentacao' }
+                  jaPaga: { type: boolean }
+        '400': { description: Data inválida ou falha ao registrar o pagamento }
+        '401': { description: Não autenticado }
+        '404': { description: Conta não encontrada (ou de outro usuário) }
+  /api/financas/importacao/preview:
+    post:
+      summary: Analisa um CSV e devolve a prévia da importação (nada é gravado)
+      description: >-
+        Marca duplicatas e identifica transferências entre contas próprias (saída e entrada de mesmo valor e data em
+        contas diferentes, com redação de transferência). Essas linhas voltam com `type: transferencia`.
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [csvText]
+              properties:
+                csvText: { type: string }
+                fileName: { type: string }
+                mapping: { type: object, additionalProperties: { type: string } }
+      responses:
+        '200': { description: Prévia com `summary` (incluindo `transfers`), `records` e `errors` }
+        '400': { description: CSV vazio ou inválido }
+        '401': { description: Não autenticado }
+  /api/financas/importacao/confirm:
+    post:
+      summary: Confirma a importação dos registros revisados
+      security: [ { bearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [records]
+              properties:
+                records: { type: array, minItems: 1, items: { type: object } }
+                fileName: { type: string }
+      responses:
+        '200': { description: 'Resultado da importação (`importedCount`, `historyId`, `duplicate`, `summary`)' }
+        '400': { description: Nenhuma transação válida para importar }
+        '401': { description: Não autenticado }
+  /api/financas/importacao/{id}:
+    delete:
+      summary: Desfaz um lote de importação do usuário
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200': { description: Lote desfeito }
+        '401': { description: Não autenticado }
+        '404': { description: Importação não encontrada (ou de outro usuário) }
+  /api/financas/importacao/transaction/{transactionId}:
+    patch:
+      summary: Edita categoria e/ou descrição de uma transação importada
+      description: >-
+        Somente `category` e `description` são aceitos; valor, data, tipo e hash de duplicidade não mudam.
+        Ao mudar a categoria, a subcategoria passa a `Manual` e a categoria é criada se ainda não existir.
+        O lote de importação correspondente é atualizado e o gasto por categoria é recalculado na leitura.
+        Pelo menos um dos campos é obrigatório.
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { in: path, name: transactionId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                category: { type: string, minLength: 1, maxLength: 80 }
+                description: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: Transação atualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  updated: { type: boolean }
+                  transaction: { $ref: '#/components/schemas/Movimentacao' }
+        '400': { description: Categoria ou descrição inválida, ou nenhum campo informado }
+        '401': { description: Não autenticado }
+        '404': { description: Transação não encontrada (ou de outro usuário) }
+    delete:
+      summary: Exclui uma transação importada
+      description: >-
+        Se a transação é o pagamento de uma conta, a conta volta a `pendente`.
+      security: [ { bearerAuth: [] } ]
+      parameters:
+        - { in: path, name: transactionId, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Transação excluída }
+        '401': { description: Não autenticado }
+        '404': { description: Transação não encontrada (ou de outro usuário) }
   /api/categories:
     get:
       summary: Lista categorias
@@ -96,6 +287,8 @@ paths:
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       responses: { '204': { description: Registro removido } }
 components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
   parameters:
     Id:
       in: path
@@ -111,3 +304,59 @@ components:
         valor: { type: number, minimum: 0 }
         categoria: { type: string }
         isFixed: { type: boolean }
+    ContaUpdate:
+      type: object
+      properties:
+        nome: { type: string }
+        valor: { type: number, minimum: 0 }
+        categoria: { type: string }
+        isFixed: { type: boolean }
+    Conta:
+      type: object
+      properties:
+        id: { type: string }
+        nome: { type: string }
+        valor: { type: number }
+        categoria: { type: string }
+        isFixed: { type: boolean }
+        status: { type: string, enum: [pendente, paga] }
+        paidAt: { type: string, nullable: true }
+        paymentTransactionId: { type: string, nullable: true }
+    Movimentacao:
+      type: object
+      properties:
+        id: { type: string }
+        date: { type: string, format: date }
+        description: { type: string }
+        value: { type: number }
+        type: { type: string, enum: [entrada, 'saída', transferencia] }
+        category: { type: string }
+        subcategory: { type: string }
+        source: { type: string }
+        accountId: { type: string, description: 'Presente quando a saída é o pagamento de uma conta' }
+    FinancialSummary:
+      type: object
+      properties:
+        saldoTotal: { type: number, description: 'Entradas realizadas menos saídas realizadas; exclui transferências e contas pendentes' }
+        receitaTotal: { type: number, description: 'Salário configurado mais entradas importadas' }
+        receitaRealizada: { type: number, description: 'Somente entradas importadas' }
+        despesasImportadas: { type: number, description: 'Saídas realizadas (inclui contas pagas)' }
+        transferenciasTotal: { type: number, description: 'Volume movimentado entre contas próprias (neutro)' }
+        contasPendentes:
+          type: object
+          properties:
+            total: { type: number }
+            quantidade: { type: integer }
+        gastosPorCategoria: { type: array, items: { type: object } }
+        atividadeRecente: { type: array, items: { type: object } }
+    FinancialData:
+      type: object
+      properties:
+        salario: { type: number }
+        contas: { type: array, items: { $ref: '#/components/schemas/Conta' } }
+        categorias: { type: array, items: { type: object } }
+        historico: { type: array, items: { type: object } }
+        vexpenses: { type: array, items: { type: object } }
+        importHistory: { type: array, items: { type: object } }
+        importedTransactions: { type: array, items: { $ref: '#/components/schemas/Movimentacao' } }
+        summary: { $ref: '#/components/schemas/FinancialSummary' }

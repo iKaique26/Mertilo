@@ -71,12 +71,12 @@ export function HeroCard({ saldo }) {
  * Hierarquia: Saldo como foco principal, entradas/saídas como contexto
  * Microcopy clara e objetiva — sem classificar receitas como despesas ou vice-versa
  */
-export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalExpenses, saldo }) {
+export function StatsGrid({ salario, rendaTotal, gastoMedio, totalExpenses, saldo }) {
   /* Verificar disponibilidade de dados — zero é valor válido; apenas null/undefined são "sem dado".
      O valor numérico original é preservado (nenhuma conversão para string). */
   const isPresent = (value) => value !== null && value !== undefined;
   const hasEntries = isPresent(salario);
-  const hasExpenses = isPresent(totalExpenses) || isPresent(totalFixos);
+  const hasExpenses = isPresent(totalExpenses);
   const hasSaldo = isPresent(saldo);
 
   const stats = [
@@ -85,19 +85,19 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
       value: salario,
       Icon: TrendingUp,
       tone: "positive",
-      // Microcopy: receita total, nunca confundir com despesa
+      // Microcopy: entradas efetivamente recebidas, nunca confundir com despesa
       description: hasEntries
-        ? `Suas receitas totais: ${formatCurrency(salario)}`
+        ? `Entradas realizadas: ${formatCurrency(salario)}`
         : 'Sem movimentações de receita',
     },
     {
       label: "Saídas",
-      value: isPresent(totalExpenses) ? -Math.abs(totalExpenses) : -(totalFixos || 0),
+      value: isPresent(totalExpenses) ? -Math.abs(totalExpenses) : null,
       Icon: TrendingDown,
       tone: "negative",
-      // Microcopy: despesas totais, nunca confundir com receita
+      // Microcopy: saídas efetivamente realizadas (contas pendentes não entram)
       description: hasExpenses
-        ? `Suas despesas totais: ${formatCurrency(totalExpenses || totalFixos)}`
+        ? `Saídas realizadas: ${formatCurrency(totalExpenses)}`
         : 'Sem movimentações de despesa',
     },
     {
@@ -223,7 +223,7 @@ export function CategoryDistribution({ categories }) {
       <div className="panel-header">
         <div>
           <h3>Gastos por categoria</h3>
-          <small>Distribuição do mês</small>
+          <small>Acumulado das saídas registradas</small>
         </div>
       </div>
 
@@ -284,17 +284,20 @@ export function AccountsPanel({ accounts }) {
     return null;
   }
 
-  const totalAccounts = accounts.reduce((sum, acc) => sum + acc.valor, 0);
+  const pendentes = accounts.filter((acc) => acc.status !== 'paga');
+  const totalPendente = pendentes.reduce((sum, acc) => sum + (Number(acc.valor) || 0), 0);
 
   return (
     <section className="panel">
       <div className="panel-header">
         <div>
           <h3>Suas contas</h3>
-          <small>{accounts.length} contas ativas</small>
+          <small>
+            {pendentes.length} pendente{pendentes.length !== 1 ? 's' : ''} de {accounts.length}
+          </small>
         </div>
         <div className="panel-header-right">
-          <strong>{formatCurrency(totalAccounts)}</strong>
+          <strong>{formatCurrency(totalPendente)}</strong>
         </div>
       </div>
 
@@ -306,6 +309,9 @@ export function AccountsPanel({ accounts }) {
               <small>{account.categoria}</small>
             </div>
             <div className="account-meta">
+              <span className={`pill ${account.status === 'paga' ? 'active' : ''}`}>
+                {account.status === 'paga' ? 'Paga' : 'Pendente'}
+              </span>
               <span className={`pill ${account.isFixed ? "active" : ""}`}>
                 {account.isFixed ? "Fixa" : "Variável"}
               </span>
@@ -315,6 +321,32 @@ export function AccountsPanel({ accounts }) {
         ))}
       </div>
     </section>
+  );
+}
+
+// ============================================================
+// PENDING BILLS
+// ============================================================
+
+/**
+ * Aviso de contas pendentes: compromissos futuros exibidos à parte.
+ * Não alteram saldo nem saídas; só viram saída quando o pagamento é registrado.
+ */
+export function PendingBills({ total, quantidade }) {
+  if (!(Number(quantidade) > 0)) {
+    return null;
+  }
+
+  return (
+    <div className="expense-highlight pending-bills" role="note">
+      <strong className="expense-highlight__title">
+        {quantidade} conta{quantidade !== 1 ? 's' : ''} a pagar
+      </strong>
+      <div className="expense-highlight__figures">
+        <strong className="expense-highlight__value">{formatCurrency(total)}</strong>
+        <span className="expense-highlight__share">Ainda não descontado do saldo</span>
+      </div>
+    </div>
   );
 }
 
