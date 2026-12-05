@@ -40,44 +40,138 @@
 }
 
 /* --- 2. Layout Principal --- */
+/* Wrapper que escopa as variáveis --dashboard-*. `display: contents` o torna
+   transparente ao layout: os filhos continuam sendo itens flex do `.main-panel`
+   (mesmo gap), e as custom properties seguem sendo herdadas pelo DOM. */
 .dashboard {
-  /* O container principal será estilizado via classes no index.jsx */
+  display: contents;
 }
 
-/* --- 3. Card localizado em Seu patrimônio --- */
+/* --- 3. Hero card: resumo patrimonial ("Seu patrimônio") ---
+   Reaproveita as variáveis --dashboard-* (sem duplicar valores); apenas os
+   tons de estado com transparência são próprios do card. */
 .hero-card {
-  /* Identidade visual Mertilo: fundo preservado, border sutil */
-  background: var(--dashboard-bg-primary);
-  border: 1px solid var(--dashboard-border);
-  border-radius: var(--radius-md);
-  
-  /* Padding responsivo: compacto em desktop, proporcional em mobile */
-  padding: clamp(1.5rem, 2vw, 2rem);
-  
-  position: relative;
-  overflow: hidden;
-  
-  /* Removido box-shadow excesso e justify-content: center que criava espaço vazio */
-  /* Flex layout alinhado ao início (topo-esquerda) para conteúdo denso */
+  --hero-bg: var(--dashboard-bg-primary);
+  --hero-border: var(--dashboard-border);
+  --hero-text: var(--dashboard-text-primary);
+  --hero-text-secondary: var(--dashboard-text-secondary);
+  --hero-success: var(--dashboard-success);
+  --hero-danger: var(--dashboard-danger);
+  --hero-neutral: var(--dashboard-text-secondary);
+  /* Tom do estado atual (padrão = zerado/neutro); sobrescrito pelos modificadores */
+  --hero-tone: var(--hero-neutral);
+  --hero-tone-bg: rgba(148, 163, 184, 0.12);
+  --hero-tone-border: rgba(148, 163, 184, 0.28);
+
+  /* Altura determinada pelo conteúdo: sem height/min-height e sem centralização
+     vertical (justify-content) que gerava áreas vazias. */
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+  /* Padding responsivo: 1.5rem–2rem em desktop, reduzindo progressivamente */
+  padding: clamp(1.125rem, 0.75rem + 1.6vw, 2rem);
+  border: 1px solid var(--hero-border);
+  border-radius: var(--radius-lg);
+  background: var(--hero-bg);
+  /* Sem sombra pesada nem glow decorativo (::before do tokens.css) */
+  box-shadow: none;
+}
+
+.hero-card::before {
+  content: none;
+}
+
+.hero-card--positive {
+  --hero-tone: var(--hero-success);
+  --hero-tone-bg: rgba(16, 185, 129, 0.12);
+  --hero-tone-border: rgba(16, 185, 129, 0.32);
+}
+
+.hero-card--negative {
+  --hero-tone: var(--hero-danger);
+  --hero-tone-bg: rgba(239, 68, 68, 0.12);
+  --hero-tone-border: rgba(239, 68, 68, 0.32);
 }
 
 .hero-card .eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  margin: 0;
   font-size: 0.75rem;
-  color: var(--dashboard-text-secondary);
-  margin-bottom: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hero-text-secondary);
 }
 
 .hero-card h2 {
-  font-size: 1.5rem;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--hero-text);
+}
+
+.hero-card .hero-description {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--hero-text-secondary);
+}
+
+/* Valor + indicador na mesma linha; quebra quando falta espaço */
+.hero-card .hero-balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  max-width: 100%;
+  margin-top: 0.75rem;
+}
+
+/* Valor dominante, mas menor que o h1 da página (clamp(2rem, 4vw, 3rem)) */
+.hero-card .hero-amount {
+  margin: 0;
+  font-size: clamp(1.75rem, 1.25rem + 1.6vw, 2.5rem);
   font-weight: 700;
-  color: var(--dashboard-text-primary);
-  margin: 0.5rem 0 1rem 0;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--hero-tone);
+  /* Anula o texto em gradiente do tokens.css: cor sólida por estado */
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: currentColor;
+  overflow-wrap: anywhere;
+}
+
+/* Badge horizontal: dimensões vêm do conteúdo, nunca de width/height fixos */
+.hero-card .hero-trend {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  width: fit-content;
+  height: auto;
+  min-width: 0;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--hero-tone-border);
+  border-radius: 999px;
+  background: var(--hero-tone-bg);
+  color: var(--hero-tone);
+  font-size: 0.8125rem;
+  font-weight: 600;
   line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hero-card .hero-trend svg {
+  flex-shrink: 0;
 }
 
 /* --- 4. Indicadores Financeiros --- */
@@ -89,6 +183,19 @@
   border: 1px solid var(--dashboard-border);
   border-radius: var(--radius-md);
   padding: 1rem;
+}
+
+/* Colunas dos 4 indicadores do Dashboard: 2 colunas (como já era) e 1 coluna
+   apenas em telas muito estreitas, onde 2 cards não cabem sem estourar a
+   largura (320px). Escopado em `.dashboard` para não afetar Contas/Categorias. */
+.dashboard .stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 360px) {
+  .dashboard .stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Card de indicador individual */

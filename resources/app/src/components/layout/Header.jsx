@@ -7,6 +7,7 @@ import { SlidersHorizontal, Settings, LogOut, Shield } from 'lucide-react';
 import { useContext, useState, useEffect } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { usePrivacy } from '../../context/PrivacyContext';
+import './header.css';
 
 const pageMetadata = {
   '/': {

@@ -278,7 +278,7 @@ export function Dashboard() {
   const atividadeRecente = summary.atividadeRecente || [];
 
   return (
-    <>
+    <div className="dashboard">
       {/* Header com título e descrição */}
       <div style={{ marginBottom: '2rem' }}>
         <p className="eyebrow">Visão geral</p>
@@ -428,6 +428,6 @@ export function Dashboard() {
           />
         </section>
       )}
-    </>
+    </div>
   );
 }

@@ -83,7 +83,8 @@ export const ConsentBanner = () => {
           align-items: center;
           gap: 1rem;
           flex: 1;
-          min-width: 300px;
+          /* 300px em telas largas; nunca maior que o container (320px + padding) */
+          min-width: min(300px, 100%);
         }
 
         .consent-banner__icon {

@@ -570,15 +570,15 @@
     "semantic_hash": ""
   },
   "resources/app/src/components/dashboard/index.jsx": {
-    "mtime": 1795981809.6741023,
-    "seen": 1795981850.4600916,
-    "ast_hash": "fc900298e55bcc965c521a872e970fd8",
+    "mtime": 1796436892.2180302,
+    "seen": 1796437262.6100829,
+    "ast_hash": "0fd1611948c8c6c6e28c02e707bffec1",
     "semantic_hash": ""
   },
   "resources/app/src/components/layout/Header.jsx": {
-    "mtime": 1794689866.182353,
-    "seen": 1794870072.2192461,
-    "ast_hash": "49de9d7673dcd49b9aef55dc74e984d8",
+    "mtime": 1796436854.9122016,
+    "seen": 1796437262.6100857,
+    "ast_hash": "a7cb650b29167b1823df050ce5e81ce8",
     "semantic_hash": ""
   },
   "resources/app/src/components/layout/MainLayout.jsx": {
@@ -666,9 +666,9 @@
     "semantic_hash": ""
   },
   "resources/app/src/pages/Dashboard/index.jsx": {
-    "mtime": 1794689866.1913576,
-    "seen": 1794870072.2209065,
-    "ast_hash": "2542d812e1157cbe34c747c2a65236b7",
+    "mtime": 1796436732.6152463,
+    "seen": 1796437262.6129808,
+    "ast_hash": "235eb6281d431f9d6f1689d54e85f006",
     "semantic_hash": ""
   },
   "resources/app/src/pages/Transactions/index.jsx": {
@@ -1380,9 +1380,9 @@
     "semantic_hash": ""
   },
   "resources/app/src/components/Privacy/ConsentBanner.jsx": {
-    "mtime": 1794881616.0874813,
-    "seen": 1794886914.5849652,
-    "ast_hash": "46c1a1a1de0af4f9756b5e3c22f79fda",
+    "mtime": 1796436859.8178053,
+    "seen": 1796437262.6093912,
+    "ast_hash": "f77013a4c32ec4e5822eb805b1bfef2d",
     "semantic_hash": ""
   },
   "resources/app/src/components/Privacy/ConsentPreferencesModal.jsx": {
@@ -1817,156 +1817,6 @@
     "ast_hash": "2e9b466757a47d2b577aac9c186b2638",
     "semantic_hash": ""
   },
-  ".playwright-cli/page-2026-11-29T15-17-58-426Z.yml": {
-    "mtime": 1795965478.4301908,
-    "seen": 1795981850.446632,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T15-18-35-904Z.yml": {
-    "mtime": 1795965515.906084,
-    "seen": 1795981850.4466336,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T15-19-53-424Z.yml": {
-    "mtime": 1795965593.4257636,
-    "seen": 1795981850.4466348,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T15-20-24-000Z.yml": {
-    "mtime": 1795965624.0013978,
-    "seen": 1795981850.4466357,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T15-20-30-828Z.yml": {
-    "mtime": 1795965630.8294933,
-    "seen": 1795981850.4466372,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T15-20-42-663Z.yml": {
-    "mtime": 1795965642.664667,
-    "seen": 1795981850.446638,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T15-22-25-740Z.yml": {
-    "mtime": 1795965745.7416036,
-    "seen": 1795981850.4466393,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T15-22-41-757Z.yml": {
-    "mtime": 1795965761.7586966,
-    "seen": 1795981850.4466405,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T15-22-49-097Z.yml": {
-    "mtime": 1795965769.0986211,
-    "seen": 1795981850.4466414,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T15-22-57-985Z.yml": {
-    "mtime": 1795965777.986173,
-    "seen": 1795981850.4466424,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-41-31-669Z.yml": {
-    "mtime": 1795974091.6712885,
-    "seen": 1795981850.4466438,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-42-34-422Z.yml": {
-    "mtime": 1795974154.424917,
-    "seen": 1795981850.4466445,
-    "ast_hash": "5866d373afe674f9e57fbb154ecaf68c",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-42-44-622Z.yml": {
-    "mtime": 1795974164.624516,
-    "seen": 1795981850.4466455,
-    "ast_hash": "5866d373afe674f9e57fbb154ecaf68c",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-43-03-302Z.yml": {
-    "mtime": 1795974183.3035548,
-    "seen": 1795981850.4466467,
-    "ast_hash": "5866d373afe674f9e57fbb154ecaf68c",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-43-16-180Z.yml": {
-    "mtime": 1795974196.1819496,
-    "seen": 1795981850.446648,
-    "ast_hash": "5866d373afe674f9e57fbb154ecaf68c",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-43-53-496Z.yml": {
-    "mtime": 1795974233.4975953,
-    "seen": 1795981850.446649,
-    "ast_hash": "5866d373afe674f9e57fbb154ecaf68c",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-45-02-786Z.yml": {
-    "mtime": 1795974302.7885413,
-    "seen": 1795981850.44665,
-    "ast_hash": "5866d373afe674f9e57fbb154ecaf68c",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-46-00-741Z.yml": {
-    "mtime": 1795974360.742532,
-    "seen": 1795981850.4466512,
-    "ast_hash": "5866d373afe674f9e57fbb154ecaf68c",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-46-50-169Z.yml": {
-    "mtime": 1795974410.170705,
-    "seen": 1795981850.4466522,
-    "ast_hash": "fd62ff6bf02a30d4fc26e8c4ec531198",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-46-53-047Z.yml": {
-    "mtime": 1795974413.0486436,
-    "seen": 1795981850.4466534,
-    "ast_hash": "cf00fbc558dba9c14f5d5786f88f2c58",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-47-50-332Z.yml": {
-    "mtime": 1795974470.3344543,
-    "seen": 1795981850.4466546,
-    "ast_hash": "455cc93304823dc8e663dd8633b88f48",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-48-00-453Z.yml": {
-    "mtime": 1795974480.455203,
-    "seen": 1795981850.4466555,
-    "ast_hash": "697bd5534137a7b991f5320864aff8cf",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-48-45-046Z.yml": {
-    "mtime": 1795974525.0495565,
-    "seen": 1795981850.4466565,
-    "ast_hash": "5866d373afe674f9e57fbb154ecaf68c",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-48-56-395Z.yml": {
-    "mtime": 1795974536.397004,
-    "seen": 1795981850.446658,
-    "ast_hash": "fd62ff6bf02a30d4fc26e8c4ec531198",
-    "semantic_hash": ""
-  },
-  ".playwright-cli/page-2026-11-29T17-50-02-672Z.yml": {
-    "mtime": 1795974602.6744494,
-    "seen": 1795981850.4466588,
-    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
-    "semantic_hash": ""
-  },
   "resources/app/api/debug_test.mjs": {
     "mtime": 1795894252.552614,
     "seen": 1795981850.447962,
@@ -2163,6 +2013,168 @@
     "mtime": 1795964440.103945,
     "seen": 1795981850.4724562,
     "ast_hash": "8b8315e4cd89aac73d4ef977b8c3e3fd",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-17-58-426Z.yml": {
+    "mtime": 1796436486.94104,
+    "seen": 1796437262.595403,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-18-35-904Z.yml": {
+    "mtime": 1796436486.94104,
+    "seen": 1796437262.5954056,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-19-53-424Z.yml": {
+    "mtime": 1796436486.94104,
+    "seen": 1796437262.5954068,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-20-24-000Z.yml": {
+    "mtime": 1796436486.9420388,
+    "seen": 1796437262.5954082,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-20-30-828Z.yml": {
+    "mtime": 1796436486.9420388,
+    "seen": 1796437262.5954094,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-20-42-663Z.yml": {
+    "mtime": 1796436486.9420388,
+    "seen": 1796437262.595411,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-22-25-740Z.yml": {
+    "mtime": 1796436486.94304,
+    "seen": 1796437262.595424,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-22-41-757Z.yml": {
+    "mtime": 1796436486.94304,
+    "seen": 1796437262.5954254,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-22-49-097Z.yml": {
+    "mtime": 1796436486.94304,
+    "seen": 1796437262.5954266,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T15-22-57-985Z.yml": {
+    "mtime": 1796436486.9440398,
+    "seen": 1796437262.5954278,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-41-31-669Z.yml": {
+    "mtime": 1796436486.9440398,
+    "seen": 1796437262.5954294,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-42-34-422Z.yml": {
+    "mtime": 1796436486.9440398,
+    "seen": 1796437262.5954304,
+    "ast_hash": "173938a372263caa721eaefe5ecbba7b",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-42-44-622Z.yml": {
+    "mtime": 1796436486.9450412,
+    "seen": 1796437262.5954316,
+    "ast_hash": "173938a372263caa721eaefe5ecbba7b",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-43-03-302Z.yml": {
+    "mtime": 1796436486.9450412,
+    "seen": 1796437262.5954328,
+    "ast_hash": "173938a372263caa721eaefe5ecbba7b",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-43-16-180Z.yml": {
+    "mtime": 1796436486.9450412,
+    "seen": 1796437262.5954335,
+    "ast_hash": "173938a372263caa721eaefe5ecbba7b",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-43-53-496Z.yml": {
+    "mtime": 1796436486.9460392,
+    "seen": 1796437262.5954347,
+    "ast_hash": "173938a372263caa721eaefe5ecbba7b",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-45-02-786Z.yml": {
+    "mtime": 1796436486.9460392,
+    "seen": 1796437262.5954359,
+    "ast_hash": "173938a372263caa721eaefe5ecbba7b",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-46-00-741Z.yml": {
+    "mtime": 1796436486.947039,
+    "seen": 1796437262.5954368,
+    "ast_hash": "173938a372263caa721eaefe5ecbba7b",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-46-50-169Z.yml": {
+    "mtime": 1796436486.947039,
+    "seen": 1796437262.5954378,
+    "ast_hash": "12a35af6ddd36fa136a1df26587bc9b7",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-46-53-047Z.yml": {
+    "mtime": 1796436486.947039,
+    "seen": 1796437262.5954392,
+    "ast_hash": "60df1d2a8e1dc4791a7bf28a4754f322",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-47-50-332Z.yml": {
+    "mtime": 1796436486.9480395,
+    "seen": 1796437262.5954401,
+    "ast_hash": "e311515508c48fb318f0e5dcfed7f3af",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-48-00-453Z.yml": {
+    "mtime": 1796436486.9480395,
+    "seen": 1796437262.5954413,
+    "ast_hash": "d63b775040c0e61c8613b6af69cfc6b2",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-48-45-046Z.yml": {
+    "mtime": 1796436486.9480395,
+    "seen": 1796437262.5954425,
+    "ast_hash": "173938a372263caa721eaefe5ecbba7b",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-48-56-395Z.yml": {
+    "mtime": 1796436486.9480395,
+    "seen": 1796437262.5954437,
+    "ast_hash": "12a35af6ddd36fa136a1df26587bc9b7",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-11-29T17-50-02-672Z.yml": {
+    "mtime": 1796436486.9490707,
+    "seen": 1796437262.5954444,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  ".playwright-cli/page-2026-12-05T02-20-24-702Z.yml": {
+    "mtime": 1796437224.7031367,
+    "seen": 1796437262.5954459,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  "resources/app/src/components/dashboard/dashboard.test.jsx": {
+    "mtime": 1796437062.6952806,
+    "seen": 1796437262.61008,
+    "ast_hash": "9709ac1c8396fde5f12f5c6d283ab664",
     "semantic_hash": ""
   }
 }

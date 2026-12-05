@@ -11,6 +11,7 @@ import {
   Wallet,
   DollarSign,
   ArrowRight,
+  Minus,
 } from "lucide-react";
 
 // ============================================================
@@ -30,46 +31,32 @@ function formatCurrency(value) {
 // ============================================================
 
 /**
- * Cartão de herói com saldo principal
- * Saldo total como protagonista da hierarquia financeira
- * Aplica identidade visual Mertilo: fundo #0B1120, destaque roxo #8B5CF6
+ * Resumo patrimonial compacto: identificação, título, descrição, valor e
+ * indicador de situação. Dimensões e cores ficam em dashboard.css; o estado
+ * (positivo/negativo/zerado) é expresso por um modificador de classe.
  */
 export function HeroCard({ saldo }) {
-  const isPositive = saldo >= 0;
+  const value = Number(saldo) || 0;
+  const status = value > 0 ? 'positive' : value < 0 ? 'negative' : 'zero';
 
-  /* Microcopy contextual — nunca classifica receitas como despesas ou vice-versa */
-  const microcopy = isPositive
-    ? 'Saldo atual após todas as receitas e descontos'
-    : 'Saldo após subtrair despesas das receitas';
+  const STATUS = {
+    positive: { label: 'Saldo positivo', Icon: TrendingUp },
+    negative: { label: 'Saldo negativo', Icon: TrendingDown },
+    zero: { label: 'Saldo zerado', Icon: Minus },
+  };
+  const { label, Icon } = STATUS[status];
 
   return (
-    <section className="hero-card">
-      <p className="eyebrow light">Seu patrimônio</p>
+    <section className={`hero-card hero-card--${status}`}>
+      <p className="eyebrow">Seu patrimônio</p>
       <h2>Saldo total</h2>
-      <p style={{ color: 'var(--color-text-muted)', marginBottom: '0.75rem' }}>
-        {microcopy}
-      </p>
-      <div className="hero-amount" style={{ 
-        color: isPositive ? 'var(--color-success)' : 'var(--color-danger)',
-        fontSize: '2rem',
-        fontWeight: '700',
-        marginBottom: '0.25rem'
-      }}>
-        {formatCurrency(saldo)}
-      </div>
-      <div className="hero-trend" style={{ 
-        color: isPositive ? 'var(--color-success)' : 'var(--color-danger)',
-        fontSize: '0.875rem',
-        marginTop: '0.25rem'
-      }}>
-        {isPositive ? (
-          <TrendingUp size={20} />
-        ) : (
-          <TrendingDown size={20} />
-        )}
-        <span style={{ marginLeft: '0.5rem', color: 'var(--color-text-muted)' }}>
-          {' ' + (isPositive ? 'positivo' : 'negativo')}
-        </span>
+      <p className="hero-description">Saldo atual após todas as receitas e despesas</p>
+      <div className="hero-balance">
+        <div className="hero-amount">{formatCurrency(value)}</div>
+        <div className="hero-trend">
+          <Icon size={16} aria-hidden="true" />
+          <span>{label}</span>
+        </div>
       </div>
     </section>
   );
@@ -139,9 +126,8 @@ export function StatsGrid({ salario, totalFixos, rendaTotal, gastoMedio, totalEx
            background: 'var(--color-bg-secondary)',
            borderRadius: 'var(--radius-md)',
            border: '1px solid var(--color-border)',
-           // Grid: 2 colunas para desktop, 1 para mobile
+           // Grid: colunas definidas em dashboard.css (2 colunas; 1 em telas muito estreitas)
            display: 'grid',
-           gridTemplateColumns: '1fr 1fr',
            gap: '1rem'
          }}>
       {stats.map((stat) => {
@@ -222,21 +208,13 @@ export function CategoryDistribution({ categories }) {
   }
 
   const ranked = [...categories].sort((a, b) => Number(b.gasto) - Number(a.gasto));
-  const topIds = new Set(ranked.slice(0, 3).map((category) => category.id));
   const maxValue = Math.max(...categories.map((c) => Number(c.gasto) || 0));
   const total = categories.reduce((sum, category) => sum + (Number(category.gasto) || 0), 0);
 
-  /* Determina a cor da barra base no gasto da categoria:
-     - Gasto positivo (receita-like): verde esmeralda
-     - Gasto negativo (despesa-like): vermelho suave
-     - O signo do gasto é definido pelo próprio dado, mas a cor segue a identidade visual */
-  const getBarColor = (gasto) => {
-    const numericGasto = Number(gasto);
-    /* Se o gasto for tratado como positivo na UI (ex: receita), usa-sucesso;
-       se for negativo (despesa), usa-perigo. Como o categories.cor já define,
-       mantemos a cor existente como prioridade, mas garantimos contraste. */
-    return category.cor;
-  };
+  /* Cor da barra/swatch: a cor cadastrada na própria categoria tem prioridade.
+     Categorias sem cor usam o cinza neutro da paleta do Dashboard (nunca uma cor
+     inventada). Recebe a categoria do item, não apenas o gasto. */
+  const getBarColor = (category) => category?.cor || 'var(--dashboard-text-muted)';
 
   return (
     <section className="panel">
@@ -248,23 +226,26 @@ export function CategoryDistribution({ categories }) {
       </div>
 
       <div className="category-list">
-        {ranked.map((category) => {
+        {ranked.map((category, rankIndex) => {
           const gasto = Number(category.gasto) || 0;
           const percentage = maxValue ? (gasto / maxValue) * 100 : 0;
           const share = total ? (gasto / total) * 100 : 0;
-          const isTop = topIds.has(category.id);
+          /* Top 3 pela posição no ranking (não depende de `id` existir) */
+          const isTop = rankIndex < 3;
+          const nome = category.nome || 'Sem nome';
+          const barColor = getBarColor(category);
 
           return (
-            <div key={category.id} className={`category-row ${isTop ? 'category-row-top' : ''}`}>
-              {isTop && <span className="category-rank">Top {ranked.indexOf(category) + 1}</span>}
+            <div key={category.id ?? `${nome}-${rankIndex}`} className={`category-row ${isTop ? 'category-row-top' : ''}`}>
+              {isTop && <span className="category-rank">Top {rankIndex + 1}</span>}
               <div className="category-info">
                 <div className="category-label">
                   <span
                     className="swatch"
-                    style={{ backgroundColor: getBarColor(gasto) }}
-                    aria-label={`Cor ${category.nome}`}
+                    style={{ backgroundColor: barColor }}
+                    aria-label={`Cor ${nome}`}
                   />
-                  <strong>{category.nome}</strong>
+                  <strong>{nome}</strong>
                 </div>
                 <small>{gasto ? formatCurrency(gasto) : "R$ 0,00"} · {share.toFixed(1)}%</small>
               </div>
@@ -273,7 +254,7 @@ export function CategoryDistribution({ categories }) {
                   className="category-progress"
                   style={{
                     width: `${percentage}%`,
-                    backgroundColor: getBarColor(gasto),
+                    backgroundColor: barColor,
                   }}
                   role="progressbar"
                   aria-valuenow={percentage}

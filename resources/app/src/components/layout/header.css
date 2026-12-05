@@ -1,0 +1,19 @@
+/* Ajustes responsivos do cabeçalho (topbar).
+   Complementam as regras base de theme/tokens.css sem alterá-lo: as ações
+   passam a quebrar de linha em vez de empurrar a página além da largura da
+   viewport (ex.: 320px com o recuo de 60px reservado ao botão do menu). */
+
+.topbar > * {
+  min-width: 0;
+}
+
+.topbar-actions {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+@media (max-width: 360px) {
+  .topbar-actions {
+    gap: var(--spacing-sm);
+  }
+}
